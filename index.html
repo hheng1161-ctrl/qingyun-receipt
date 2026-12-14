@@ -886,7 +886,7 @@ function sheetHTML(r,idx){
     </div>
 
     <div class="memobox static">
-      <div class="memo"><p>${esc(c.memo||'')}</p></div>
+      <div class="memo"${(showTax && c.taxstyle!=='line')?' style="width:112mm"':''}><p>${esc(c.memo||'')}</p></div>
       <div class="tiny">
         ${line1?`<p>${esc(c.notelab==null?'備註：':c.notelab)}${line1}</p>`:''}
         <p>${esc(c.addrlab==null?'地址：':c.addrlab)}${esc(c.addr||'')}${c.tel?`　　電話：${esc(c.tel)}`:''}</p>
