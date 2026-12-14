@@ -274,16 +274,22 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
       <div class="card">
         <h3>功德項目（右側明細）</h3>
         <div id="items"></div>
-        <div class="field" style="margin-bottom:8px">
-          <label>從清單選功德項目（內壇／外壇／打齋／隨喜／贊普／點燈）</label>
-          <select id="pick"><option value="">（選擇項目）</option></select>
+        <div class="grid2" style="margin-bottom:8px">
+          <div class="field" style="margin:0">
+            <label>這一位的姓名</label>
+            <input type="text" id="pick-name" placeholder="空白＝同捐款大德">
+          </div>
+          <div class="field" style="margin:0">
+            <label>功德項目（內壇＋外壇全部）</label>
+            <select id="pick"><option value="">（選擇項目）</option></select>
+          </div>
         </div>
         <div class="row-btns" style="margin-bottom:8px">
           <label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="pick-amt" checked> 順便累加金額</label>
           <button id="btn-pick" class="small primary">加入下面清單</button>
           <button id="btn-additem" class="small">＋ 空白列</button>
         </div>
-        <div class="hint">留空的列會印成空白，看起來就像原本的表格。列數可在「設定」調整。</div>
+        <div class="hint">一列＝一位姓名＋一個項目。同一個人要多項，把姓名填在「這一位的姓名」再連續加入即可；不同人不同項目就改那個姓名。<br>留空的列會印成空白。列數可在「設定」調整。</div>
       </div>
 
       <div class="card">
@@ -1061,8 +1067,8 @@ function buildPick(){
   const tan=curTan();
   let h='<option value="">（選擇項目）</option>';
   FEE_LIST.forEach(g=>{
-    if(tan==='內' && !innerGroup(g)) return;
-    if(tan==='外' && innerGroup(g)) return;
+
+
     h+='<optgroup label="'+esc(g.g)+'">';
     g.items.forEach(([n,pr])=>{
       h+='<option value="'+esc(n)+'" data-p="'+pr+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>';
@@ -1117,8 +1123,8 @@ function buildDatalist(){
   const tan=curTan();
   let h='';
   FEE_LIST.forEach(g=>{
-    if(tan==='內' && !innerGroup(g)) return;
-    if(tan==='外' && innerGroup(g)) return;
+
+
     h+='<optgroup label="'+esc(g.g)+'">';
     g.items.forEach(([n,pr])=>{ h+='<option value="'+esc(n)+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>'; });
     h+='</optgroup>';
@@ -1139,6 +1145,8 @@ function openPick(){
   $('modal').classList.add('on');
 }
 function pickItem(name,price,addAmt){
+  const nmField=$('pick-name');
+  const who=((nmField&&nmField.value)||'').trim() || $('f-name').value.trim();
   const rows=[...document.querySelectorAll('#items .itm')];
   let target=rows.find(r=>{
     const v=[r.querySelector('.ia'),r.querySelector('.ib'),r.querySelector('.ic')].map(i=>i.value.trim());
@@ -1146,6 +1154,7 @@ function pickItem(name,price,addAmt){
   });
   if(!target){ addItemRow(); target=[...document.querySelectorAll('#items .itm')].pop(); }
   target.querySelector('.ib').value=name;
+  if(who) target.querySelector('.ia').value=who;
   if(addAmt && price>0){
     const cur=Number($('f-amount').value)||0;
     $('f-amount').value=cur+price;
