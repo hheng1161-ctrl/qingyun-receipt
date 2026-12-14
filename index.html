@@ -1104,19 +1104,38 @@ function priceOf(name){
   for(const g of FEE_LIST){ for(const [n,p] of g.items){ if(n===name) return p; } }
   return null;
 }
-$('btn-recalc').onclick=()=>{
-  let total=0, unknown=[];
-  itemsFromDOM().forEach(it=>{
-    if(!it.b) return;
+function calcFromItems(){
+  const rows=itemsFromDOM().filter(it=>it.b);
+  if(!rows.length) return {total:0, ok:true, free:false};
+  let total=0, free=false, unknown=[];
+  rows.forEach(it=>{
     const pr=priceOf(it.b);
-    const q=Math.max(1,parseInt(it.c)||1);
     if(pr==null){ unknown.push(it.b); return; }
-    total+=pr*q;
+    if(pr===0){ free=true; return; }
+    total += pr*Math.max(1,parseInt(it.c)||1);
   });
-  $('f-amount').value=total;
+  return {total, ok:unknown.length===0 && !free, free, unknown};
+}
+function autoCalc(){
+  const c=calcFromItems();
+  if(!c.ok) return;                 // 有隨喜或自訂項目 → 金額交給人工填
+  if($('f-amount').value!==String(c.total)){ $('f-amount').value=c.total; render(); }
+}
+$('btn-recalc').onclick=()=>{
+  const c=calcFromItems();
+  $('f-amount').value=c.total;
   render();
-  toast('已重算：'+ntd(total)+(unknown.length?'（未計：'+unknown.join('、')+'）':''));
+  toast('已重算：'+ntd(c.total)+(c.free?'（含隨喜項目，請自行加總）':'')+(c.unknown.length?'（未計：'+c.unknown.join('、')+'）':''));
 };
+document.getElementById('items').addEventListener('change',e=>{
+  if(e.target.classList.contains('ic')){
+    let q=parseInt(e.target.value)||1;
+    if(q<1) q=1;
+    if(String(q)!==e.target.value){ e.target.value=String(q); }
+  }
+  autoCalc();
+});
+document.getElementById('items').addEventListener('click',e=>{ if(e.target.hasAttribute('data-del')) setTimeout(autoCalc,0); });
 $('btn-agg').onclick=()=>{
   const map={};
   S.records.filter(r=>r.status!=='void').forEach(r=>{
