@@ -231,6 +231,13 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           </div>
         </div>
         <div class="field">
+          <label>壇別（決定編號與可選項目）</label>
+          <select id="f-tan" data-live>
+            <option value="內">內壇</option>
+            <option value="外" selected>外壇</option>
+          </select>
+        </div>
+        <div class="field">
           <label>捐款大德</label>
           <input type="text" id="f-name" data-live placeholder="例：王大明">
         </div>
@@ -476,8 +483,8 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <h3>編號規則</h3>
         <div class="field"><label>格式</label><input type="text" id="c-tpl" data-live></div>
         <div class="grid2">
-          <div class="field"><label>下一個流水號</label><input type="number" id="c-seq" data-live min="1"></div>
-          <div class="field"><label>預覽用</label><input type="text" id="c-nownext" readonly></div>
+          <div class="field"><label>外壇下一個流水號</label><input type="number" id="c-seqout" data-live min="1"></div>
+          <div class="field"><label>內壇下一個流水號</label><input type="number" id="c-seqin" data-live min="1"></div>
         </div>
         <div class="hint">
           可用：<b>{roc}</b>民國年　<b>{mm}</b>月　<b>{dd}</b>日　<b>{mmdd}</b>月日　
@@ -608,7 +615,7 @@ const DEFAULTS={
   cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
-  numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
+  numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1 },
   records:[]
 };
 
@@ -621,6 +628,7 @@ function load(){
     const o=JSON.parse(raw);
     S={...S,...o,cfg:{...DEFAULTS.cfg,...(o.cfg||{})},print:{...DEFAULTS.print,...(o.print||{})},
        numbering:{...DEFAULTS.numbering,...(o.numbering||{})},records:o.records||[]};
+    if(o.numbering && o.numbering.next!=null && o.numbering.in==null){ S.numbering.out=o.numbering.next; }
   }catch(e){ console.warn('讀取失敗',e); }
   if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
 }
@@ -665,13 +673,18 @@ function cnAmt(num){
   return out.replace(/零+$/,'');
 }
 
-function numberWith(n){
+function curTan(){ const el=$('f-tan'); return (el&&el.value)||'外'; }
+function seqOf(tan){ return (tan==='內') ? (S.numbering.in||1) : (S.numbering.out||1); }
+function bumpSeq(tan){ if(tan==='內') S.numbering.in=seqOf('內')+1; else S.numbering.out=seqOf('外')+1; }
+function numberWith(n, tan){
   const iso=$('f-date').value||new Date().toISOString().slice(0,10);
   const [y,m,d]=iso.split('-');
   const roc=rocY(iso);
-  return (S.numbering.tpl||'{roc}{mmdd}{seq3}')
+  tan = tan || curTan();
+  return (S.numbering.tpl||'{roc}{tan}{mmdd}{seq3}')
     .replace('{mmdd}',m+d)
     .replace('{roc}',roc)
+    .replace('{tan}',tan)
     .replace('{yy}',y.slice(2))
     .replace('{mm}',m)
     .replace('{dd}',d)
@@ -680,7 +693,7 @@ function numberWith(n){
     .replace('{seq3}',pad(n,3))
     .replace('{seq}',String(n));
 }
-function nextNo(){ return numberWith(S.numbering.next); }
+function nextNo(tan){ tan = tan || curTan(); return numberWith(seqOf(tan), tan); }
 
 /* ================== 表單 → 資料 ================== */
 function itemsFromDOM(){
@@ -709,6 +722,7 @@ function setItems(list){
 
 function collect(){
   return {
+    tan:curTan(),
     date:$('f-date').value,
     no:$('f-no').value.trim(),
     name:$('f-name').value.trim(),
@@ -722,6 +736,7 @@ function collect(){
   };
 }
 function fill(r){
+  $('f-tan').value=r.tan||'外';
   $('f-date').value=r.date||new Date().toISOString().slice(0,10);
   $('f-no').value=r.no||'';
   $('f-name').value=r.name||'';
@@ -1002,7 +1017,7 @@ function renderList(){
       <button class="small danger" data-del="${i}">刪</button>
     </td></tr>`).join('');
   $('listwrap').innerHTML=`<table class="list">
-    <thead><tr><th>編號</th><th>日期</th><th>姓名</th><th style="text-align:right">金額</th><th>項目</th><th></th></tr></thead>
+    <thead><tr><th>壇</th><th>編號</th><th>日期</th><th>姓名</th><th style="text-align:right">金額</th><th>項目</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table>`;
   const valid=rs.filter(r=>r.status!=='void');
   $('listsum').textContent=`共 ${rs.length} 筆（有效 ${valid.length} 筆），合計 ${ntd(valid.reduce((a,b)=>a+(Number(b.amount)||0),0))} 元`;
@@ -1021,7 +1036,7 @@ function renderList(){
 function doSave(){
   const r=collect();
   if(!r.name){ toast('請先填姓名'); return null; }
-  if(!r.no){ r.no=nextNo(); S.numbering.next++; }
+  if(!r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
   S.records.push(r);
   save(); renderList(); syncCfgForm();
@@ -1037,12 +1052,17 @@ function switchTab(name){
 /* ================== 事件 ================== */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 document.addEventListener('input',e=>{ if(e.target.matches('[data-live]')) render(); });
+const tanSel=document.getElementById('f-tan');
+if(tanSel) tanSel.addEventListener('change',()=>{ buildPick(); buildDatalist(); setItems([]); document.getElementById('f-no').value=''; render(); });
 
 $('zoom').oninput=applyZoom;
 function buildPick(){
   const sel=$('pick'); if(!sel) return;
+  const tan=curTan();
   let h='<option value="">（選擇項目）</option>';
   FEE_LIST.forEach(g=>{
+    if(tan==='內' && !innerGroup(g)) return;
+    if(tan==='外' && innerGroup(g)) return;
     h+='<optgroup label="'+esc(g.g)+'">';
     g.items.forEach(([n,pr])=>{
       h+='<option value="'+esc(n)+'" data-p="'+pr+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>';
@@ -1091,10 +1111,14 @@ document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
   Object.assign(S.cfg,p); S.print.rows=p.rows||12; save(); syncCfgForm(); setItems([]); render(); toast('已套用：'+p.temple);
 });
 
+function innerGroup(g){ return g.g.indexOf('內壇')===0; }
 function buildDatalist(){
   const dl=$('feelist'); if(!dl) return;
+  const tan=curTan();
   let h='';
   FEE_LIST.forEach(g=>{
+    if(tan==='內' && !innerGroup(g)) return;
+    if(tan==='外' && innerGroup(g)) return;
     h+='<optgroup label="'+esc(g.g)+'">';
     g.items.forEach(([n,pr])=>{ h+='<option value="'+esc(n)+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>'; });
     h+='</optgroup>';
@@ -1146,9 +1170,9 @@ $('btn-batch').onclick=()=>{
   const today=$('f-date').value||new Date().toISOString().slice(0,10);
   let sheets=[];
   list.forEach(x=>{
-    const r={date:today,no:nextNo(),name:x.name,addr:x.addr,tel:x.tel,amount:x.amount,
+    const r={date:today,tan:curTan(),no:nextNo(),name:x.name,addr:x.addr,tel:x.tel,amount:x.amount,
       pay:$('f-pay').value,caps:'',items:[],status:'valid'};
-    S.numbering.next++;
+    bumpSeq(r.tan);
     r.created=new Date().toISOString();
     S.records.push(r);
     sheets=sheets.concat(copySheets(r));
@@ -1161,9 +1185,9 @@ $('btn-batch').onclick=()=>{
 $('btn-batchprint').onclick=()=>{
   const list=parseBatch($('f-batch').value);
   if(!list.length){ toast('沒有讀到資料'); return; }
-  let n=S.numbering.next, sheets=[];
+  let sheets=[];
   list.forEach(x=>{
-    const r={date:$('f-date').value,no:numberWith(n),name:x.name,addr:x.addr,tel:x.tel,
+    const r={date:$('f-date').value,tan:curTan(),no:nextNo(x.tan||curTan()),name:x.name,addr:x.addr,tel:x.tel,
       amount:x.amount,pay:$('f-pay').value,caps:'',items:[],status:'valid'};
     n++; sheets=sheets.concat(copySheets(r));
   });
@@ -1248,7 +1272,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='c-ph'){ S.cfg.ph=+e.target.value||148; save(); render(); }
   if(e.target.id==='c-rows'){ S.print.rows=Math.max(2,Math.min(20,+e.target.value||12)); save(); setItems(itemsFromDOM().filter(x=>x.a||x.b||x.c)); render(); }
   if(e.target.id==='c-tpl'){ S.numbering.tpl=e.target.value; save(); syncCfgForm(); }
-  if(e.target.id==='c-seq'){ S.numbering.next=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
+  if(e.target.id==='c-seqin'){ S.numbering.in=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
+  if(e.target.id==='c-seqout'){ S.numbering.out=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
   if(e.target.id==='c-mode'){ S.print.mode=e.target.value; save(); render(); }
   if(e.target.id==='c-ox'){ S.print.ox=+e.target.value||0; save(); render(); }
   if(e.target.id==='c-oy'){ S.print.oy=+e.target.value||0; save(); render(); }
@@ -1259,8 +1284,8 @@ document.addEventListener('input',e=>{
 function syncCfgForm(){
   for(const [id,k] of Object.entries(CFG_MAP)) if($(id)) $(id).value=S.cfg[k]==null?'':S.cfg[k];
   $('c-pw').value=S.cfg.pw||210; $('c-ph').value=S.cfg.ph||148;
-  $('c-tpl').value=S.numbering.tpl; $('c-seq').value=S.numbering.next;
-  $('c-nownext').value=numberWith(S.numbering.next);
+  $('c-tpl').value=S.numbering.tpl;
+  $('c-seqin').value=seqOf('內'); $('c-seqout').value=seqOf('外');
   $('c-rows').value=S.print.rows;
   $('c-mode').value=S.print.mode;
   $('c-ox').value=S.print.ox; $('c-oy').value=S.print.oy; $('c-scale').value=S.print.scale;
@@ -1282,7 +1307,7 @@ if(location.search.indexOf('demo')>-1){
   if(location.search.indexOf('paper=a5')>-1){ S.cfg.paper='a5'; S.cfg.cutline=''; }
   if(location.search.indexOf('paper=a4l')>-1){ S.cfg.paper='a4l'; }
   if(location.search.indexOf('copies=3')>-1){ S.cfg.copies='3'; }
-  S.numbering.next=2;
+  S.numbering.in=2; S.numbering.out=2;
   const its=[
     ['王大明','水陸總壇法會',''],['陳美蓉','水陸總壇法會',''],
     ['黃○婷','光明燈',''],['李○蓉','藥師燈',''],['張○芬','太歲燈',''],
@@ -1290,7 +1315,7 @@ if(location.search.indexOf('demo')>-1){
     ['許○蓉','護持道場',''],['吳○珍','供僧',''],['鄧○慈','建寺護持',''],
     ['郭○文','法會護持','']
   ].map(x=>({a:x[0],b:x[1],c:x[2]}));
-  fill({date:'2027-02-18', no:'1160218001', name:'王大明',
+  fill({tan:'外', date:'2027-02-18', no:'116外0218001', name:'王大明',
     addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:3000,
     pay:'現金', caps:'', status:'valid', items:its});
   syncCfgForm();
