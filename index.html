@@ -141,7 +141,8 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
   font-size:9pt;line-height:1.4;letter-spacing:.3mm;transform:rotate(-1.2deg)}
 
 /* 落款 */
-.foot{position:absolute;left:6mm;top:133mm;width:198mm;font-size:10.5pt;display:flex;justify-content:space-between}
+.foot{position:absolute;left:6mm;top:132mm;width:198mm;font-size:10.5pt;display:flex;justify-content:space-between}
+.cong{position:absolute;left:6mm;top:140.5mm;width:198mm;text-align:right;font-size:8.5pt;letter-spacing:.5mm}
 .stamp-void{position:absolute;left:55mm;top:50mm;font-size:52pt;color:rgba(190,30,30,.5);
   border:.8mm solid rgba(190,30,30,.5);padding:2mm 6mm;transform:rotate(-14deg);letter-spacing:6mm;display:none}
 .sheet.void .stamp-void{display:block}
@@ -399,6 +400,19 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
       </div>
 
       <div class="card">
+        <h3>空白三聯單（交印刷廠用）</h3>
+        <div class="field"><label>三聯名稱（逗號分隔）</label><input type="text" id="c-congs" data-live></div>
+        <div class="row-btns">
+          <button id="btn-blank" class="small">產生空白單並列印</button>
+        </div>
+        <div class="hint">
+          會依上面的一聯一頁產生（預設 3 頁），所有可變欄位留空、框線與固定文字都在。
+          這份就是三聯單的「母版」——把它交給印刷廠印成無碳複寫三聯，
+          之後套印的格線位置與它完全一致，偏移量可以設 0。
+        </div>
+      </div>
+
+      <div class="card">
         <h3>列印與套印校正</h3>
         <div class="field">
           <label>列印模式</label>
@@ -487,7 +501,7 @@ const PRESETS={
   qingyun:{
     temple:'清雲巖', sub:'護法會', doc:'感謝狀',
     logo:LOGO_QY, logow:19,
-    reg:'中市寺登字第0130號', tax:'78949085',
+    reg:'中市寺補字第0130號', tax:'78949085',
     addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
     chair:'釋印慧', chairlab:'住持', clerk:'', clerklab:'經辦人',
     memo:'感謝您：承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，\n祈求福慧增長、闔家平安、吉祥如意。',
@@ -495,7 +509,8 @@ const PRESETS={
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
     k1:'姓名', k2:'項目', k3:'編號', grid:'', showcode:'',
-    pw:210, ph:148, rows:12
+    pw:210, ph:148, rows:12,
+    congs:'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯'
   },
   haotian:{
     temple:'浩天宮', sub:'管理委員會', doc:'感謝狀',
@@ -694,7 +709,7 @@ function sheetHTML(r,idx){
     <div class="rule static"></div>
 
     <div class="meta">
-      <div class="date">${esc(rocDate(r.date))}</div>
+      <div class="date">日期：${esc(rocDate(r.date))}</div>
       <div class="no">收據編號：${esc(r.no)}</div>
     </div>
 
@@ -747,8 +762,9 @@ function sheetHTML(r,idx){
 
     <div class="foot static">
       <div>${esc(c.chairlab||'住持')}：${esc(c.chair||'　　　　')}</div>
-      <div>${esc(c.clerklab||'經辦人')}：${esc(c.clerk||'　　　　')}</div>
+      <div>${esc(c.clerklab||'經辦人')}：${esc(c.clerk||'　　　　　')}</div>
     </div>
+    ${r.cong?`<div class="cong static">${esc(r.cong)}</div>`:''}
 
     <div class="stamp-void">作　廢</div>
   </div>
@@ -885,6 +901,17 @@ $('btn-clear').onclick=()=>{ fill({date:new Date().toISOString().slice(0,10),pay
 $('btn-print').onclick=()=>{ render(); setTimeout(()=>window.print(),120); };
 $('btn-save').onclick=()=>{ const r=doSave(); if(r){ render(); } };
 $('btn-calib').onclick=()=>{ $('printArea').innerHTML=calibHTML(); setTimeout(()=>window.print(),120); };
+
+/* 空白三聯單 */
+$('btn-blank').onclick=()=>{
+  const list=String(S.cfg.congs||'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯')
+    .split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
+  const blank={date:'',no:'',name:'',addr:'',tel:'',amount:'',pay:'',caps:'',
+               items:[],status:'valid'};
+  $('printArea').innerHTML=list.map(cong=>sheetHTML({...blank,cong},0)).join('');
+  autofit($('printArea')); applyZoom();
+  toast('已產生 '+list.length+' 頁空白單');
+};
 $('btn-reset').onclick=()=>{
   S.print.ox=0; S.print.oy=0; S.print.scale=100; save();
   $('c-ox').value=0; $('c-oy').value=0; $('c-scale').value=100; render(); toast('已歸零');
@@ -1034,7 +1061,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
@@ -1086,6 +1113,7 @@ if(location.search.indexOf('demo')>-1){
 }
 renderList();
 setTimeout(applyZoom,30);
+if(location.search.indexOf('blank')>-1) setTimeout(()=>$('btn-blank').click(),60);
 window.addEventListener('beforeprint',()=>{ autofit($('printArea')); });
 </script>
 </body>
