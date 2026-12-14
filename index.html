@@ -146,6 +146,10 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 .stamp-void{position:absolute;left:55mm;top:50mm;font-size:52pt;color:rgba(190,30,30,.5);
   border:.8mm solid rgba(190,30,30,.5);padding:2mm 6mm;transform:rotate(-14deg);letter-spacing:6mm;display:none}
 .sheet.void .stamp-void{display:block}
+/* A4 對切：頁面 297mm，收據在上半，下緣畫裁切線 */
+.sheet.a4::after{content:'';position:absolute;left:0;bottom:0;width:100%;
+  border-bottom:.3mm dashed #9aa6b2}
+.sheet.a4.overlay::after{display:none}
 
 /* 套印模式：只印可變欄位 */
 .sheet.overlay .static{visibility:hidden}
@@ -260,10 +264,14 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <div class="hint">留空的列會印成空白，看起來就像原本的表格。列數可在「設定」調整。</div>
       </div>
 
-      <div class="row-btns" style="margin-bottom:12px">
+      <div class="row-btns" style="margin-bottom:6px">
         <button id="btn-save" class="primary" style="flex:1">存檔並給號</button>
         <button id="btn-print">列印這張</button>
         <button id="btn-clear">清空</button>
+      </div>
+      <div class="hint" style="margin-bottom:14px">
+        <b>列印前檢查</b>：紙張 <b>A4</b>（直向）、邊界 <b>無</b>、比例 <b>100%</b>、關閉「頁首頁尾」。
+        邊界若留「預設值」，整張會被縮小約 10%，位置也會偏。
       </div>
 
       <div class="card">
@@ -362,6 +370,17 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 
       <div class="card">
         <h3>版面</h3>
+        <div class="grid2">
+          <div class="field"><label>輸出紙張</label>
+            <select id="c-paper" data-live>
+              <option value="a4">A4 直 210×297（收據印在上半，附裁切線）</option>
+              <option value="a5">A5 橫 210×148（一張一張印）</option>
+            </select>
+          </div>
+          <div class="field"><label>裁切線</label>
+            <select id="c-cutline" data-live><option value="1">顯示</option><option value="">不顯示</option></select>
+          </div>
+        </div>
         <div class="grid3">
           <div class="field"><label>紙寬 mm</label><input type="number" id="c-pw" data-live step="1"></div>
           <div class="field"><label>紙高 mm</label><input type="number" id="c-ph" data-live step="1"></div>
@@ -528,7 +547,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun },
+  cfg:{ ...PRESETS.qingyun, paper:'a4', cutline:'1' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
   records:[]
@@ -690,7 +709,7 @@ function sheetHTML(r,idx){
   const under=(p.underlay && p.undershow==='1' && p.mode!=='overlay')
     ? `<img class="underlay" src="${p.underlay}" alt="">` : '';
 
-  return `<div class="sheet ${p.mode==='overlay'?'overlay':''} ${r.status==='void'?'void':''}"
+  return `<div class="sheet ${p.mode==='overlay'?'overlay':''} ${r.status==='void'?'void':''} ${(c.paper==='a4'&&c.cutline==='1')?'a4':''}"
     data-i="${idx}" style="--pw:${c.pw||210}mm;--ph:${c.ph||148}mm">
   ${under}
   <div class="calib" style="transform:translate(${p.ox}mm,${p.oy}mm) scale(${p.scale/100})">
@@ -791,7 +810,10 @@ function render(){
 }
 function paintPage(){
   const w=S.cfg.pw||210, h=S.cfg.ph||148;
-  $('pagestyle').textContent=`@page{size:${w}mm ${h}mm;margin:0}`;
+  const a4=S.cfg.paper==='a4';
+  $('pagestyle').textContent = a4
+    ? '@page{size:'+w+'mm 297mm;margin:0}'
+    : '@page{size:'+w+'mm '+h+'mm;margin:0}';
 }
 
 function applyZoom(){
@@ -902,15 +924,19 @@ $('btn-print').onclick=()=>{ render(); setTimeout(()=>window.print(),120); };
 $('btn-save').onclick=()=>{ const r=doSave(); if(r){ render(); } };
 $('btn-calib').onclick=()=>{ $('printArea').innerHTML=calibHTML(); setTimeout(()=>window.print(),120); };
 
-/* 空白三聯單 */
+/* 空白三聯單（母版一律 A5，交印刷廠用） */
 $('btn-blank').onclick=()=>{
+  const keep=S.cfg.paper;
+  S.cfg.paper='a5';
   const list=String(S.cfg.congs||'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯')
     .split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
   const blank={date:'',no:'',name:'',addr:'',tel:'',amount:'',pay:'',caps:'',
                items:[],status:'valid'};
   $('printArea').innerHTML=list.map(cong=>sheetHTML({...blank,cong},0)).join('');
+  $('pagestyle').textContent='@page{size:210mm 148mm;margin:0}';
+  S.cfg.paper=keep;
   autofit($('printArea')); applyZoom();
-  toast('已產生 '+list.length+' 頁空白單');
+  toast('已產生 '+list.length+' 頁空白單（A5）');
 };
 $('btn-reset').onclick=()=>{
   S.print.ox=0; S.print.oy=0; S.print.scale=100; save();
@@ -1061,7 +1087,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
