@@ -100,7 +100,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 
 /* 抬頭 */
 .hdr{position:absolute;left:6mm;top:5mm;width:198mm;height:22mm;display:flex;align-items:center}
-.hdr .blogo{width:19mm;height:19mm;flex:0 0 19mm;display:flex;align-items:center;justify-content:flex-start}
+.hdr .blogo{position:absolute;top:50%;transform:translateY(-50%);width:19mm;height:19mm;display:flex;align-items:center;justify-content:flex-start}
 .hdr .blogo img{max-width:100%;max-height:100%;object-fit:contain}
 .hdr .bttl{flex:1;text-align:center}
 .hdr .bsp{width:19mm;flex:0 0 19mm}
@@ -133,7 +133,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 
 /* 感謝詞與小字（外框，靠左上） */
 .memobox{position:absolute;left:6mm;top:96mm;width:198mm;border:.3mm solid #111;padding:1.4mm 2mm 1.6mm}
-.memo{font-size:7.2pt;line-height:1.55;white-space:pre-wrap}
+.memo{font-size:9pt;line-height:1.6;white-space:pre-wrap}
 .memo p{margin:0}
 .tiny{font-size:6.6pt;line-height:1.65;color:#111;margin-top:.8mm}
 .tiny p{margin:0}
@@ -267,9 +267,14 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
       <div class="card">
         <h3>功德項目（右側明細）</h3>
         <div id="items"></div>
-        <div class="row-btns">
-          <button id="btn-additem" class="small">＋ 加一列</button>
-          <button id="btn-quick" class="small">從項目清單挑選…</button>
+        <div class="field" style="margin-bottom:8px">
+          <label>從清單選功德項目（內壇／外壇／打齋／隨喜／贊普／點燈）</label>
+          <select id="pick"><option value="">（選擇項目）</option></select>
+        </div>
+        <div class="row-btns" style="margin-bottom:8px">
+          <label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="pick-amt" checked> 順便累加金額</label>
+          <button id="btn-pick" class="small primary">加入下面清單</button>
+          <button id="btn-additem" class="small">＋ 空白列</button>
         </div>
         <div class="hint">留空的列會印成空白，看起來就像原本的表格。列數可在「設定」調整。</div>
       </div>
@@ -444,6 +449,10 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           <div class="field"><label>明細第三欄標題</label><input type="text" id="c-k3" data-live></div>
           <div class="field"><label>落款左右內縮 mm</label><input type="number" id="c-footin" data-live step="1" min="0" max="60"></div>
         </div>
+        <div class="grid2">
+          <div class="field"><label>LOGO 寬度 mm</label><input type="number" id="c-logow" data-live step="1" min="8" max="60"></div>
+          <div class="field"><label>LOGO 往右移 mm</label><input type="number" id="c-logox" data-live step="1" min="0" max="90"></div>
+        </div>
         <div class="grid3">
           <div class="field"><label>頁次列標籤</label><input type="text" id="c-l6" data-live></div>
           <div class="field"><label>頁次算法</label>
@@ -518,6 +527,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
   <div class="zoomer" id="zoomer"><div id="printArea"></div></div>
   <div class="zoombar">縮放 <input type="range" id="zoom" min="35" max="120" value="82"><span id="zoomv">82%</span></div>
 </div>
+<datalist id="feelist"></datalist>
 <div class="toast" id="toast"></div>
 
 <div class="modal" id="modal">
@@ -540,27 +550,30 @@ const LOGO_QY='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEtBAMAAABAD0D
 
 /* 115/116 年清雲巖水陸大法會 功德項目（依報名表） */
 const FEE_LIST=[
-  {g:'現行收據常見項目',items:[
-    ['水陸總壇法會',0],['水陸副總壇法會',0],['光明燈',0],['藥師燈',0],
-    ['太歲燈',0],['文昌燈',0],['平安燈',0],['消災祈福',0],
-    ['護持道場',0],['建寺護持',0],['法會護持',0],['供僧',0]]},
   {g:'內壇（以戶為單位）',items:[
     ['水陸總功德主（內治）',0],['水陸副總功德主（內治）',0],
     ['護法功德主',300000],['吉祥功德主',200000],['福慧功德主',100000],
-    ['如意功德主',50000],['隨喜功德主',10000]]},
-  {g:'外壇',items:[
-    ['超薦祖先亡者（牌位）',1000],['超渡地基主牌位',1000],['消災祈福（每人）',1000],
-    ['平安燈',500],['送聖吉祥燈',500],['法船（可多人隨喜）',100000],
-    ['送判馬官',50000],['鎮守護法將軍（共2尊）',80000]]},
+    ['如意功德主',50000],['隨喜功德主',10000],
+    ['內壇—消災祈福（拔度冤親債主）',0],['內壇—超薦祖先亡者',0],['內壇—超渡地基主牌位',0]]},
+  {g:'外壇（牌位／燈／隨喜）',items:[
+    ['外壇—超薦祖先亡者（牌位）',1000],['外壇—超渡地基主牌位',1000],
+    ['外壇—消災祈福（拔度冤親債主，每人）',1000],
+    ['平安燈',500],['送聖吉祥燈',500],
+    ['法船（可多人隨喜）',100000],['送判馬官',50000],['鎮守護法將軍（共2尊，可多人隨喜）',80000]]},
   {g:'打齋',items:[
     ['護法大齋',50000],['福壽大齋',30000],['吉祥齋',20000],
     ['歷演齋',5000],['如意齋',2000],['隨喜齋（金額隨喜）',0]]},
-  {g:'隨喜',items:[
-    ['供僧',0],['供花',0],['供果',0],['供香',0],['齋天',0],
-    ['供水',0],['供養三寶',0],['護持道場',0]]},
-  {g:'贊普',items:[['贊普（每桌）',3000]]}
+  {g:'隨喜項目',items:[
+    ['隨喜—供僧',0],['隨喜—供花',0],['隨喜—供果',0],['隨喜—供香',0],
+    ['隨喜—齋天',0],['隨喜—供水',0],['隨喜—供養三寶',0],['隨喜—護持道場',0]]},
+  {g:'贊普（每桌 3,000）',items:[
+    ['贊普—第一台',3000],['贊普—第二台',3000],['贊普—第三台',3000],
+    ['贊普—第四台',3000],['贊普—圓滿',3000],['贊普—隨喜',0]]},
+  {g:'點燈',items:[
+    ['太歲燈',0],['藥師燈',0],['光明燈',0],['文昌燈',0]]},
+  {g:'其他（現行收據用語）',items:[
+    ['水陸總壇法會',0],['水陸副總壇法會',0],['建寺護持',0],['法會護持',0],['供僧',0]]}
 ];
-
 const PRESETS={
   qingyun:{
     temple:'清雲巖', sub:'護法會', doc:'感謝狀',
@@ -568,7 +581,7 @@ const PRESETS={
     reg:'中市寺補字第0130號', tax:'78949085',
     addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
     chair:'釋印慧', chairlab:'住持', clerk:'', clerklab:'經辦人',
-    memo:'感謝您：承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，\n祈求福慧增長、闔家平安、吉祥如意。',
+    memo:'感謝辭：承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹製誠摯感謝，\n並祈願福慧增長，闔家平安，吉祥如意。',
     taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
@@ -592,7 +605,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto',
+  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
@@ -681,7 +694,7 @@ function addItemRow(v={a:'',b:'',c:''}){
   const d=document.createElement('div');
   d.className='itm';
   d.innerHTML=`<input class="ia" data-live placeholder="姓名" value="${esc(v.a)}">
-    <input class="ib" data-live placeholder="項目" value="${esc(v.b)}">
+    <input class="ib" data-live list="feelist" placeholder="項目（可選可打）" value="${esc(v.b)}">
     <input class="ic" data-live placeholder="編號" value="${esc(v.c)}">
     <button class="small danger" data-del>✕</button>`;
   d.querySelector('[data-del]').onclick=()=>{ d.remove(); render(); };
@@ -762,14 +775,14 @@ function sheetHTML(r,idx){
   <div class="calib" style="transform:translate(${p.ox}mm,${p.oy}mm) scale(${p.scale/100})">
 
     <div class="hdr">
-      <div class="blogo static" style="flex:0 0 ${c.logow||24}mm;width:${c.logow||24}mm">
+      <div class="blogo static" style="left:${c.logox||0}mm;width:${c.logow||19}mm;height:${c.logow||19}mm">
         ${c.logo?`<img src="${c.logo}" alt="">`:''}
       </div>
       <div class="bttl">
         <div class="temple static">${esc(c.temple)}${esc(c.sub||'')}</div>
         <div class="doc static">${esc(c.doc)}</div>
       </div>
-      <div class="bsp" style="flex:0 0 ${c.logow||24}mm"></div>
+      <div class="bsp" style="flex:0 0 0mm"></div>
     </div>
 
     <div class="rule static"></div>
@@ -1026,6 +1039,26 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.d
 document.addEventListener('input',e=>{ if(e.target.matches('[data-live]')) render(); });
 
 $('zoom').oninput=applyZoom;
+function buildPick(){
+  const sel=$('pick'); if(!sel) return;
+  let h='<option value="">（選擇項目）</option>';
+  FEE_LIST.forEach(g=>{
+    h+='<optgroup label="'+esc(g.g)+'">';
+    g.items.forEach(([n,pr])=>{
+      h+='<option value="'+esc(n)+'" data-p="'+pr+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>';
+    });
+    h+='</optgroup>';
+  });
+  sel.innerHTML=h;
+}
+$('btn-pick').onclick=()=>{
+  const sel=$('pick');
+  if(!sel.value){ toast('請先選一個項目'); return; }
+  const price=Number(sel.selectedOptions[0].dataset.p||0);
+  pickItem(sel.value, price, $('pick-amt').checked);
+  sel.value='';
+};
+
 $('btn-additem').onclick=()=>{ addItemRow(); S.print.rows=Math.max(S.print.rows,document.querySelectorAll('#items .itm').length); render(); };
 $('btn-clear').onclick=()=>{ fill({date:new Date().toISOString().slice(0,10),pay:'現金'}); $('f-no').value=''; render(); };
 $('btn-print').onclick=()=>{ render(); setTimeout(()=>window.print(),120); };
@@ -1058,6 +1091,16 @@ document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
   Object.assign(S.cfg,p); S.print.rows=p.rows||12; save(); syncCfgForm(); setItems([]); render(); toast('已套用：'+p.temple);
 });
 
+function buildDatalist(){
+  const dl=$('feelist'); if(!dl) return;
+  let h='';
+  FEE_LIST.forEach(g=>{
+    h+='<optgroup label="'+esc(g.g)+'">';
+    g.items.forEach(([n,pr])=>{ h+='<option value="'+esc(n)+'">'+esc(n)+(pr?'　$'+ntd(pr):'')+'</option>'; });
+    h+='</optgroup>';
+  });
+  dl.innerHTML=h;
+}
 /* 挑選功德項目 */
 function openPick(){
   const body=$('mbody');
@@ -1071,7 +1114,7 @@ function openPick(){
   }
   $('modal').classList.add('on');
 }
-function pickItem(name,price){
+function pickItem(name,price,addAmt){
   const rows=[...document.querySelectorAll('#items .itm')];
   let target=rows.find(r=>{
     const v=[r.querySelector('.ia'),r.querySelector('.ib'),r.querySelector('.ic')].map(i=>i.value.trim());
@@ -1079,14 +1122,14 @@ function pickItem(name,price){
   });
   if(!target){ addItemRow(); target=[...document.querySelectorAll('#items .itm')].pop(); }
   target.querySelector('.ib').value=name;
-  if($('m-addamt').checked && price>0){
+  if(addAmt && price>0){
     const cur=Number($('f-amount').value)||0;
     $('f-amount').value=cur+price;
   }
   render();
   toast(price>0?`已加入：${name}（$${ntd(price)}）`:`已加入：${name}`);
 }
-$('btn-quick').onclick=openPick;
+
 $('m-close').onclick=()=>$('modal').classList.remove('on');
 $('modal').addEventListener('click',e=>{ if(e.target.id==='modal') $('modal').classList.remove('on'); });
 
@@ -1196,7 +1239,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin','c-l6':'l6','c-pageno':'pageno','c-pagetotal':'pagetotal','c-notelab':'notelab','c-addrlab':'addrlab','c-pagemode':'pagemode' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin','c-logox':'logox','c-l6':'l6','c-pageno':'pageno','c-pagetotal':'pagetotal','c-notelab':'notelab','c-addrlab':'addrlab','c-pagemode':'pagemode' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
@@ -1226,6 +1269,8 @@ function syncCfgForm(){
 
 /* ================== 啟動 ================== */
 load();
+buildDatalist();
+buildPick();
 syncCfgForm();
 $('f-date').value=new Date().toISOString().slice(0,10);
 fill({date:$('f-date').value,pay:'現金'});
