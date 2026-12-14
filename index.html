@@ -444,6 +444,15 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           <div class="field"><label>明細第三欄標題</label><input type="text" id="c-k3" data-live></div>
           <div class="field"><label>落款左右內縮 mm</label><input type="number" id="c-footin" data-live step="1" min="0" max="40"></div>
         </div>
+        <div class="grid3">
+          <div class="field"><label>頁次列標籤</label><input type="text" id="c-l6" data-live></div>
+          <div class="field"><label>第幾頁</label><input type="text" id="c-pageno" data-live></div>
+          <div class="field"><label>共幾頁</label><input type="text" id="c-pagetotal" data-live></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>「備註」列標頭（可清空）</label><input type="text" id="c-notelab" data-live></div>
+          <div class="field"><label>「地址」列標頭（可清空）</label><input type="text" id="c-addrlab" data-live></div>
+        </div>
       </div>
 
       <div class="card">
@@ -575,7 +584,8 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:12 },
+  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:12,
+        l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
   records:[]
@@ -781,6 +791,10 @@ function sheetHTML(r,idx){
         <td class="lbl static">${esc(c.l5)}</td>
         <td class="val" data-fit data-max="11.5">${esc(r.pay)}</td>
       </tr>
+      <tr style="height:7mm">
+        <td class="lbl static">${esc(c.l6||'頁　次')}</td>
+        <td class="val static" style="font-size:10.5pt">第 ${esc(c.pageno||'1')} 頁　共 ${esc(c.pagetotal||'1')} 頁</td>
+      </tr>
     </table>
 
     <div class="rp">
@@ -800,8 +814,8 @@ function sheetHTML(r,idx){
     <div class="memobox static">
       <div class="memo"><p>${esc(c.memo||'')}</p></div>
       <div class="tiny">
-        ${line1?`<p>${line1}</p>`:''}
-        <p>${esc(c.addr||'')}${c.tel?`　　電話：${esc(c.tel)}`:''}</p>
+        ${line1?`<p>${esc(c.notelab==null?'備註：':c.notelab)}${line1}</p>`:''}
+        <p>${esc(c.addrlab==null?'地址：':c.addrlab)}${esc(c.addr||'')}${c.tel?`　　電話：${esc(c.tel)}`:''}</p>
       </div>
     </div>
 
@@ -1162,7 +1176,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin','c-l6':'l6','c-pageno':'pageno','c-pagetotal':'pagetotal','c-notelab':'notelab','c-addrlab':'addrlab' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
