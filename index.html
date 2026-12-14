@@ -227,8 +227,11 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
             <input type="date" id="f-date" data-live>
           </div>
           <div class="field">
-            <label>收據編號（空白＝自動給號）</label>
+            <label>收據編號（自動依日期、壇別、流水號）</label>
             <input type="text" id="f-no" data-live placeholder="自動">
+            <label class="hint" style="display:flex;align-items:center;gap:6px;margin-top:4px;font-weight:400">
+              <input type="checkbox" id="f-custom" style="width:auto"> 自訂編號（不自動給號）
+            </label>
           </div>
         </div>
         <div id="noWarn" class="hint" style="display:none;color:#b45309;font-weight:600"></div>
@@ -643,6 +646,15 @@ function rocDate(iso){
   const [y,m,d]=iso.split('-');
   return `${y-1911}年${m}月${d}日`;
 }
+/* 編號模式：未勾「自訂編號」＝欄位顯示下一個自動號碼並鎖定 */
+function syncNoMode(){
+  const cus=$('f-custom'), inp=$('f-no');
+  if(!cus || !inp) return;
+  inp.readOnly=!cus.checked;
+  inp.title=cus.checked?'自訂編號：直接輸入，不會自動改':'自動給號：存檔時依日期、壇別、流水號產生';
+  if(!cus.checked) inp.value=nextNo(curTan());
+}
+$('f-custom').addEventListener('change',()=>render());
 /* 改日期時，編號內的民國年與月日跟著日期走（保留壇別與流水號） */
 function syncNoToDate(){
   const el=$('f-no'); const no=el.value.trim(); if(!no) return;
@@ -783,6 +795,7 @@ function fill(r){
   $('f-pay').value=r.pay||'現金';
   $('f-caps').value=r.caps||'';
   setItems(r.items||[]);
+  const cno=$('f-custom'); if(cno) cno.checked=!!r.no;
   render();
 }
 
@@ -960,6 +973,7 @@ function paginate(list){
 }
 
 function render(){
+  syncNoMode();
   const r=collect();
   $('printArea').innerHTML=paginate(copySheets(r));
   autofit($('printArea'));
@@ -1078,7 +1092,7 @@ function doSave(){
   const miss=missingNameRows();
   if(miss && !confirm('有 '+miss+' 列明細選了項目但沒填姓名，仍要存檔嗎？')) return null;
   r.tan=tanFromItems();
-  if(!r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
+  if(!$('f-custom').checked || !r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
   S.records.push(r);
   save(); renderList(); syncCfgForm();
