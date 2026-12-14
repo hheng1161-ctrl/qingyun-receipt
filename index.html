@@ -146,10 +146,14 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 .stamp-void{position:absolute;left:55mm;top:50mm;font-size:52pt;color:rgba(190,30,30,.5);
   border:.8mm solid rgba(190,30,30,.5);padding:2mm 6mm;transform:rotate(-14deg);letter-spacing:6mm;display:none}
 .sheet.void .stamp-void{display:block}
-/* A4 對切：頁面 297mm，收據在上半，下緣畫裁切線 */
-.sheet.a4::after{content:'';position:absolute;left:0;bottom:0;width:100%;
+/* 分頁容器與裁切線 */
+.pagebox{position:relative;width:max-content;margin:0 auto}
+.pagebox .sheet+.sheet{margin-top:1mm}
+.sheet.cut::after{content:'';position:absolute;left:0;bottom:0;width:100%;
   border-bottom:.3mm dashed #9aa6b2}
-.sheet.a4.overlay::after{display:none}
+.sheet.cut.cutv::before{content:'';position:absolute;right:0;top:0;height:100%;
+  border-right:.3mm dashed #9aa6b2}
+.sheet.cut.overlay::after,.sheet.cut.overlay::before{display:none}
 
 /* 套印模式：只印可變欄位 */
 .sheet.overlay .static{visibility:hidden}
@@ -185,8 +189,10 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
   .no-print{display:none!important}
   .preview{padding:0;overflow:visible;background:#fff}
   .zoomer{transform:none!important;width:auto!important;height:auto!important}
-  .sheet,.calibpage{box-shadow:none;margin:0;page-break-after:always;break-after:page}
-  .sheet:last-child,.calibpage:last-child{page-break-after:auto}
+  .sheet,.calibpage{box-shadow:none;margin:0;page-break-after:auto;break-after:auto}
+  .pagebox{page-break-after:always;break-after:page;margin:0}
+  .pagebox:last-child{page-break-after:auto;break-after:auto}
+  .calibpage{page-break-after:always}
   .sheet .underlay{display:none!important}
 }
 </style>
@@ -371,15 +377,33 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
       <div class="card">
         <h3>版面</h3>
         <div class="grid2">
-          <div class="field"><label>輸出紙張</label>
+          <div class="field"><label>輸出紙張／方向</label>
             <select id="c-paper" data-live>
-              <option value="a4">A4 直 210×297（收據印在上半，附裁切線）</option>
+              <option value="a4p">A4 直 210×297（收據在上半）</option>
+              <option value="a4l">A4 橫 297×210（收據在左側）</option>
               <option value="a5">A5 橫 210×148（一張一張印）</option>
+            </select>
+          </div>
+          <div class="field"><label>聯數</label>
+            <select id="c-copies" data-live>
+              <option value="1">單聯（一張）</option>
+              <option value="3">三聯（存根＋收據＋會計，各一頁）</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>每頁份數</label>
+            <select id="c-perpage" data-live>
+              <option value="2">一頁兩份（僅 A4 直有效，省一半紙）</option>
+              <option value="1">一頁一份</option>
             </select>
           </div>
           <div class="field"><label>裁切線</label>
             <select id="c-cutline" data-live><option value="1">顯示</option><option value="">不顯示</option></select>
           </div>
+        </div>
+        <div class="hint" style="margin-bottom:10px">
+          三聯＋A4 直＋一頁兩份 → 三聯只要 <b>2 張 A4</b>；套印模式一律只印一張（靠複寫紙轉印）。
         </div>
         <div class="grid3">
           <div class="field"><label>紙寬 mm</label><input type="number" id="c-pw" data-live step="1"></div>
@@ -547,7 +571,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4', cutline:'1' },
+  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
   records:[]
@@ -709,7 +733,7 @@ function sheetHTML(r,idx){
   const under=(p.underlay && p.undershow==='1' && p.mode!=='overlay')
     ? `<img class="underlay" src="${p.underlay}" alt="">` : '';
 
-  return `<div class="sheet ${p.mode==='overlay'?'overlay':''} ${r.status==='void'?'void':''} ${(c.paper==='a4'&&c.cutline==='1')?'a4':''}"
+  return `<div class="sheet ${p.mode==='overlay'?'overlay':''} ${r.status==='void'?'void':''} ${cutCls(c)}"
     data-i="${idx}" style="--pw:${c.pw||210}mm;--ph:${c.ph||148}mm">
   ${under}
   <div class="calib" style="transform:translate(${p.ox}mm,${p.oy}mm) scale(${p.scale/100})">
@@ -801,36 +825,66 @@ function autofit(scope){
   });
 }
 
+function pageGeom(){
+  const w=S.cfg.pw||210, h=S.cfg.ph||148;
+  const p=S.cfg.paper||'a4p';
+  if(p==='a4l') return {W:297,H:210,w:w,h:h};
+  if(p==='a5')  return {W:w,H:h,w:w,h:h};
+  return {W:210,H:297,w:w,h:h};
+}
+function cutCls(c){
+  if(S.print.mode==='overlay') return '';
+  if(c.cutline!=='1') return '';
+  const p=c.paper||'a4p';
+  if(p==='a5') return '';
+  return p==='a4l' ? 'cut cutv' : 'cut';
+}
+function congsList(){
+  return String(S.cfg.congs||'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯')
+    .split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
+}
+function copySheets(rec){
+  if(S.print.mode==='overlay') return [sheetHTML(rec,0)];   // 套印靠複寫，只印一張
+  const names=(S.cfg.copies==='3') ? congsList() : [null];
+  return names.map(cong=>sheetHTML({...rec,cong},0));
+}
+function paginate(list){
+  const per=(S.cfg.paper==='a4p' && S.cfg.perpage==='2') ? 2 : 1;
+  let out='';
+  for(let i=0;i<list.length;i+=per)
+    out+='<div class="pagebox">'+list.slice(i,i+per).join('')+'</div>';
+  return out || '<div class="pagebox"></div>';
+}
+
 function render(){
   const r=collect();
-  $('printArea').innerHTML=sheetHTML(r,0);
+  $('printArea').innerHTML=paginate(copySheets(r));
   autofit($('printArea'));
   applyZoom();
   paintPage();
 }
 function paintPage(){
-  const w=S.cfg.pw||210, h=S.cfg.ph||148;
-  const a4=S.cfg.paper==='a4';
-  $('pagestyle').textContent = a4
-    ? '@page{size:'+w+'mm 297mm;margin:0}'
-    : '@page{size:'+w+'mm '+h+'mm;margin:0}';
+  const g=pageGeom();
+  $('pagestyle').textContent='@page{size:'+g.W+'mm '+g.H+'mm;margin:0}';
 }
 
 function applyZoom(){
   const pane=document.querySelector('.preview');
   const mobile=window.innerWidth<900;
+  const g=pageGeom();
   let z;
   if(mobile){
     const avail=Math.max(240,(pane?pane.clientWidth:window.innerWidth)-20);
-    z=Math.max(.3,Math.min(1,avail/793.7));
+    z=Math.max(.2,Math.min(1,avail/(g.W*3.7795)));
     $('zoom').value=Math.round(z*100);
   }else{
     z=parseInt($('zoom').value,10)/100;
   }
+  const boxes=$('printArea').querySelectorAll('.pagebox').length||1;
   $('zoomer').style.transform=`scale(${z})`;
   $('zoomv').textContent=Math.round(z*100)+'%';
-  $('zoomer').style.width=((S.cfg.pw||210)*z)+'mm';
-  $('zoomer').style.height=((S.cfg.ph||148)*z)+'mm';
+  $('zoomer').style.width=(g.W*z)+'mm';
+  $('zoomer').style.height=(boxes*(g.H+4)*z)+'mm';
 }
 window.addEventListener('resize',applyZoom);
 window.addEventListener('orientationchange',()=>setTimeout(applyZoom,120));
@@ -926,17 +980,16 @@ $('btn-calib').onclick=()=>{ $('printArea').innerHTML=calibHTML(); setTimeout(()
 
 /* 空白三聯單（母版一律 A5，交印刷廠用） */
 $('btn-blank').onclick=()=>{
-  const keep=S.cfg.paper;
-  S.cfg.paper='a5';
-  const list=String(S.cfg.congs||'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯')
-    .split(/[,，、]/).map(s=>s.trim()).filter(Boolean);
+  const keepP=S.cfg.paper, keepPer=S.cfg.perpage, keepCut=S.cfg.cutline;
+  S.cfg.paper='a5'; S.cfg.perpage='1'; S.cfg.cutline='';
   const blank={date:'',no:'',name:'',addr:'',tel:'',amount:'',pay:'',caps:'',
                items:[],status:'valid'};
-  $('printArea').innerHTML=list.map(cong=>sheetHTML({...blank,cong},0)).join('');
+  const sheets=congsList().map(cong=>sheetHTML({...blank,cong},0));
+  $('printArea').innerHTML=paginate(sheets);
   $('pagestyle').textContent='@page{size:210mm 148mm;margin:0}';
-  S.cfg.paper=keep;
+  S.cfg.paper=keepP; S.cfg.perpage=keepPer; S.cfg.cutline=keepCut;
   autofit($('printArea')); applyZoom();
-  toast('已產生 '+list.length+' 頁空白單（A5）');
+  toast('已產生 '+sheets.length+' 頁空白單（A5）');
 };
 $('btn-reset').onclick=()=>{
   S.print.ox=0; S.print.oy=0; S.print.scale=100; save();
@@ -994,30 +1047,32 @@ $('btn-batch').onclick=()=>{
   const list=parseBatch($('f-batch').value);
   if(!list.length){ toast('沒有讀到資料'); return; }
   const today=$('f-date').value||new Date().toISOString().slice(0,10);
-  let out='';
-  list.forEach((x,i)=>{
+  let sheets=[];
+  list.forEach(x=>{
     const r={date:today,no:nextNo(),name:x.name,addr:x.addr,tel:x.tel,amount:x.amount,
       pay:$('f-pay').value,caps:'',items:[],status:'valid'};
     S.numbering.next++;
     r.created=new Date().toISOString();
     S.records.push(r);
-    out+=sheetHTML(r,i);
+    sheets=sheets.concat(copySheets(r));
   });
   save(); syncCfgForm(); renderList();
-  $('printArea').innerHTML=out; autofit($('printArea')); applyZoom();
-  toast(`已產生 ${list.length} 張`);
+  $('printArea').innerHTML=paginate(sheets);
+  autofit($('printArea')); applyZoom();
+  toast(`已產生 ${list.length} 筆`);
 };
 $('btn-batchprint').onclick=()=>{
   const list=parseBatch($('f-batch').value);
   if(!list.length){ toast('沒有讀到資料'); return; }
-  let n=S.numbering.next, out='';
-  list.forEach((x,i)=>{
+  let n=S.numbering.next, sheets=[];
+  list.forEach(x=>{
     const r={date:$('f-date').value,no:numberWith(n),name:x.name,addr:x.addr,tel:x.tel,
       amount:x.amount,pay:$('f-pay').value,caps:'',items:[],status:'valid'};
-    n++; out+=sheetHTML(r,i);
+    n++; sheets=sheets.concat(copySheets(r));
   });
-  $('printArea').innerHTML=out; autofit($('printArea')); applyZoom();
-  toast('預覽 '+list.length+' 張（未存檔）');
+  $('printArea').innerHTML=paginate(sheets);
+  autofit($('printArea')); applyZoom();
+  toast('預覽 '+list.length+' 筆（未存檔）');
 };
 
 /* 匯出／匯入 */
@@ -1087,7 +1142,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
@@ -1126,6 +1181,8 @@ if(location.search.indexOf('demo')>-1){
   if(location.search.indexOf('t=haotian')>-1){ Object.assign(S.cfg,PRESETS.haotian); S.print.rows=6; }
   if(location.search.indexOf('overlay')>-1) S.print.mode='overlay';
   if(location.search.indexOf('paper=a5')>-1){ S.cfg.paper='a5'; S.cfg.cutline=''; }
+  if(location.search.indexOf('paper=a4l')>-1){ S.cfg.paper='a4l'; }
+  if(location.search.indexOf('copies=3')>-1){ S.cfg.copies='3'; }
   S.numbering.next=2;
   const its=[
     ['王大明','水陸總壇法會',''],['陳美蓉','水陸總壇法會',''],
