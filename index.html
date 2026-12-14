@@ -367,7 +367,6 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <h3>快速套用範本</h3>
         <div class="row-btns">
           <button class="small" data-preset="qingyun">清雲巖護法會</button>
-          <button class="small" data-preset="haotian">浩天宮</button>
         </div>
         <div class="hint">套用後請自行核對地址、電話、登記字號是否正確。</div>
       </div>
@@ -560,7 +559,7 @@ const FEE_LIST=[
     ['外壇—消災祈福（拔度冤親債主）',1000]]},
   {g:'外壇｜燈與法器',items:[
     ['外壇—平安燈',500],['外壇—送聖吉祥燈',500],
-    ['外壇—法船（每隻）',100000],['外壇—送判馬官',50000],['外壇—鎮守護法將軍（每尊）',80000]]},
+    ['外壇—法船',100000],['外壇—送判馬官',50000],['外壇—鎮守護法將軍',80000]]},
   {g:'外壇｜打齋',items:[
     ['外壇—護法大齋',50000],['外壇—福壽大齋',30000],['外壇—吉祥齋',20000],
     ['外壇—羅漢齋',5000],['外壇—如意齋',2000],['外壇—隨喜齋',0]]},
@@ -573,7 +572,7 @@ const FEE_LIST=[
 ];
 /* 舊資料相容：舊版項目名稱帶「（內治）」字樣，讀取時自動去掉 */
 function fixItemName(n){
-  return String(n||'').replace(/（內治）|\(內治\)/g,'').trim();
+  return String(n||'').replace(/（內治）|\(內治\)/g,'').replace(/（每隻）|\(每隻\)/g,'').replace(/（每尊）|\(每尊\)/g,'').trim();
 }
 const PRESETS={
   qingyun:{
@@ -589,19 +588,6 @@ const PRESETS={
     k1:'姓名', k2:'項目', k3:'數量', grid:'', showcode:'1',
     pw:210, ph:148, rows:12,
     congs:'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯'
-  },
-  haotian:{
-    temple:'浩天宮', sub:'管理委員會', doc:'感謝狀',
-    logo:'', logow:24,
-    reg:'中市寺登字第0120號', tax:'76644967',
-    addr:'台中市梧棲區中央路一段788號', tel:'04-26565949',
-    chair:'王經綻', chairlab:'主任委員', clerk:'廖秋菊', clerklab:'經辦人',
-    memo:'荷蒙虔誠之心，功德長存，神光普照，福慧增長，僅此申謝。',
-    taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
-    amtpre:'', amtsuf:'元整',
-    l1:'捐獻大德', l2:'住　　址', l3:'電　　話', l4:'金　　額', l5:'付款方式',
-    k1:'姓名', k2:'燈種', k3:'編號', grid:'1', showcode:'1',
-    pw:210, ph:148, rows:6
   }
 };
 
@@ -1395,14 +1381,13 @@ fill({date:$('f-date').value,pay:'現金'});
 $('f-no').value='';
 
 if(location.search.indexOf('demo')>-1){
-  if(location.search.indexOf('t=haotian')>-1){ Object.assign(S.cfg,PRESETS.haotian); S.print.rows=6; }
   if(location.search.indexOf('overlay')>-1) S.print.mode='overlay';
   if(location.search.indexOf('paper=a5')>-1){ S.cfg.paper='a5'; S.cfg.cutline=''; }
   if(location.search.indexOf('paper=a4l')>-1){ S.cfg.paper='a4l'; }
   if(location.search.indexOf('copies=3')>-1){ S.cfg.copies='3'; }
   S.numbering.in=2; S.numbering.out=2;
   const its=[
-    ['王大明','內壇—護法功德主','1'],['王大明','外壇—法船（每隻）','2'],
+    ['王大明','內壇—護法功德主','1'],['王大明','外壇—法船','2'],
     ['陳美蓉','外壇—平安燈','1'],['周○安','外壇—消災祈福（拔度冤親債主）','1'],
     ['郭○文','外壇—贊普第一台','1']
   ].map(x=>({a:x[0],b:x[1],c:x[2]}));
