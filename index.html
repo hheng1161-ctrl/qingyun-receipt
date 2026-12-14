@@ -116,33 +116,32 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 .lefttbl td.val{font-size:11.5pt;white-space:nowrap}
 .lefttbl td.val.wrap{white-space:normal;word-break:break-all;line-height:1.3}
 
-/* 右側功德項目 */
-.rp{position:absolute;left:114mm;top:36.5mm;width:90mm}
-.rp-title{text-align:center;font-size:10.5pt;letter-spacing:2mm;height:7mm;line-height:7mm;
-  border-top:.35mm solid #111}
+/* 右側功德項目（外框） */
+.rp{position:absolute;left:114mm;top:36.5mm;width:90mm;border:.3mm solid #111;padding:2.6mm 1.2mm 1.8mm}
+.rp-title{text-align:center;font-size:10.5pt;letter-spacing:2mm;height:6.6mm;line-height:6.6mm;
+  border-bottom:.25mm solid #111;margin-bottom:.6mm}
 .rpt{width:100%;border-collapse:collapse;table-layout:fixed}
-.rpt td{font-size:7.5pt;height:3.55mm;line-height:1.1;padding:0 .9mm;vertical-align:middle;overflow:hidden;
-  white-space:nowrap;border:.22mm solid #111}
+.rpt td{font-size:7.5pt;height:3.3mm;line-height:1.1;padding:0 .9mm;vertical-align:middle;overflow:hidden;
+  white-space:nowrap;border:0}
 .rpt.grid td{border:.22mm solid #111}
-.rpt.nogrid td{border:0}
-.rpt.nogrid thead td{border-top:.25mm solid #111;border-bottom:.25mm solid #111}
 .rpt td.k{text-align:center;font-size:7.4pt}
-.rpt thead td{text-align:center;font-size:7.8pt;height:4mm}
+.rpt thead td{text-align:center;font-size:7.8pt;height:3.8mm;border-bottom:.22mm solid #111}
 
-/* 感謝詞與小字 */
-.memo{position:absolute;left:6mm;top:94mm;width:140mm;font-size:8.2pt;line-height:1.55;white-space:pre-wrap}
+/* 感謝詞與小字（外框，靠左上） */
+.memobox{position:absolute;left:6mm;top:96mm;width:198mm;border:.3mm solid #111;padding:1.4mm 2mm 1.6mm}
+.memo{font-size:7.2pt;line-height:1.55;white-space:pre-wrap}
 .memo p{margin:0}
-.tiny{position:absolute;left:22mm;top:105mm;width:182mm;font-size:7.4pt;line-height:1.55;color:#111}
+.tiny{font-size:6.6pt;line-height:1.65;color:#111;margin-top:.8mm}
 .tiny p{margin:0}
 
 /* 稅務聲明 */
-.taxline{position:absolute;left:6mm;top:116mm;width:198mm;text-align:right;font-size:8pt;letter-spacing:.3mm}
-.taxbox{position:absolute;left:128mm;top:108mm;width:72mm;height:15mm;border:.45mm solid #1e5fa8;
+.taxline{position:absolute;left:6mm;top:120mm;width:198mm;text-align:right;font-size:8pt;letter-spacing:.3mm}
+.taxbox{position:absolute;left:120mm;top:117.5mm;width:82mm;height:12.5mm;border:.45mm solid #1e5fa8;
   color:#1e5fa8;display:flex;align-items:center;justify-content:center;text-align:center;
-  font-size:9.5pt;line-height:1.4;letter-spacing:.3mm;transform:rotate(-1.2deg)}
+  font-size:9pt;line-height:1.4;letter-spacing:.3mm;transform:rotate(-1.2deg)}
 
 /* 落款 */
-.foot{position:absolute;left:6mm;top:128mm;width:198mm;font-size:10.5pt;display:flex;justify-content:space-between}
+.foot{position:absolute;left:6mm;top:133mm;width:198mm;font-size:10.5pt;display:flex;justify-content:space-between}
 .stamp-void{position:absolute;left:55mm;top:50mm;font-size:52pt;color:rgba(190,30,30,.5);
   border:.8mm solid rgba(190,30,30,.5);padding:2mm 6mm;transform:rotate(-14deg);letter-spacing:6mm;display:none}
 .sheet.void .stamp-void{display:block}
@@ -150,6 +149,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 /* 套印模式：只印可變欄位 */
 .sheet.overlay .static{visibility:hidden}
 .sheet.overlay .lefttbl td{border-color:transparent}
+.sheet.overlay .rp{border-color:transparent}
 .sheet.overlay .rpt td{border-color:transparent}
 .sheet.overlay .rp-title{border-color:transparent}
 .sheet.overlay .rule{border-color:transparent}
@@ -487,10 +487,10 @@ const PRESETS={
   qingyun:{
     temple:'清雲巖', sub:'護法會', doc:'感謝狀',
     logo:LOGO_QY, logow:19,
-    reg:'中市寺補字第0130號', tax:'',
+    reg:'中市寺登字第0130號', tax:'78949085',
     addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
-    chair:'', chairlab:'住持', clerk:'', clerklab:'經辦人',
-    memo:'感謝您：承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，\n並祈闔家平安、吉祥如意。',
+    chair:'釋印慧', chairlab:'住持', clerk:'', clerklab:'經辦人',
+    memo:'感謝您：承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，\n祈求福慧增長、闔家平安、吉祥如意。',
     taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
@@ -735,11 +735,12 @@ function sheetHTML(r,idx){
       </table>
     </div>
 
-    <div class="memo static"><p>${esc(c.memo||'')}</p></div>
-
-    <div class="tiny static">
-      ${line1?`<p>${line1}</p>`:''}
-      <p>${esc(c.addr||'')}${c.tel?`　　電話：${esc(c.tel)}`:''}</p>
+    <div class="memobox static">
+      <div class="memo"><p>${esc(c.memo||'')}</p></div>
+      <div class="tiny">
+        ${line1?`<p>${line1}</p>`:''}
+        <p>${esc(c.addr||'')}${c.tel?`　　電話：${esc(c.tel)}`:''}</p>
+      </div>
     </div>
 
     ${taxHTML}
