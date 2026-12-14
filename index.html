@@ -616,7 +616,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
+  cfg:{ ...PRESETS.qingyun, cfgv:3, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1 },
@@ -634,6 +634,13 @@ function load(){
        numbering:{...DEFAULTS.numbering,...(o.numbering||{})},records:o.records||[]};
     if(o.numbering && o.numbering.next!=null && o.numbering.in==null){ S.numbering.out=o.numbering.next; }
   }catch(e){ console.warn('讀取失敗',e); }
+  if(!S.cfg.cfgv || S.cfg.cfgv < 3){
+    if(S.cfg.memo && S.cfg.memo.indexOf('感謝您')===0)
+      S.cfg.memo='感謝辭：承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹製誠摯感謝，\n並祈願福慧增長，闔家平安，吉祥如意。';
+    if(S.cfg.k3==='編號') S.cfg.k3='數量';
+    if(!S.cfg.showcode) S.cfg.showcode='1';
+    S.cfg.cfgv=3;
+  }
   if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
 }
 function save(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){ toast('儲存失敗：空間可能滿了，請先匯出備份'); } }
@@ -1352,14 +1359,12 @@ if(location.search.indexOf('demo')>-1){
   if(location.search.indexOf('copies=3')>-1){ S.cfg.copies='3'; }
   S.numbering.in=2; S.numbering.out=2;
   const its=[
-    ['王大明','水陸總壇法會',''],['陳美蓉','水陸總壇法會',''],
-    ['黃○婷','光明燈',''],['李○蓉','藥師燈',''],['張○芬','太歲燈',''],
-    ['林○傑','文昌燈',''],['蔡○玲','平安燈',''],['周○安','消災祈福',''],
-    ['許○蓉','護持道場',''],['吳○珍','供僧',''],['鄧○慈','建寺護持',''],
-    ['郭○文','法會護持','']
-  ].map(x=>({a:x[0],b:x[1],c:x[2]||'1'}));
-  fill({tan:'外', date:'2027-02-18', no:'116外0218001', name:'王大明',
-    addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:3000,
+    ['王大明','護法功德主','1'],['王大明','法船（每隻）','2'],
+    ['陳美蓉','平安燈','1'],['周○安','消災祈福（拔度冤親債主，每人）','1'],
+    ['郭○文','贊普—第一台','1']
+  ].map(x=>({a:x[0],b:x[1],c:x[2]}));
+  fill({tan:'內', date:'2027-02-18', no:'116內0218001', name:'王大明',
+    addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:504500,
     pay:'現金', caps:'', status:'valid', items:its});
   syncCfgForm();
 }
