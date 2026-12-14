@@ -231,7 +231,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           </div>
         </div>
         <div class="field">
-          <label>壇別（自動判定：明細有內壇功德主→內壇，否→外壇）</label>
+          <label>壇別（自動判定：只有內壇→內、只有外壇→外、兩者都有→合）</label>
           <div id="tanAuto" class="outsum" style="margin:0;padding:7px 10px">外壇</div>
         </div>
         <div class="field">
@@ -478,6 +478,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <div class="grid2">
           <div class="field"><label>外壇下一個流水號</label><input type="number" id="c-seqout" data-live min="1"></div>
           <div class="field"><label>內壇下一個流水號</label><input type="number" id="c-seqin" data-live min="1"></div>
+          <div class="field"><label>混合（合）下一個流水號</label><input type="number" id="c-seqmix" data-live min="1"></div>
         </div>
         <div class="hint">
           可用：<b>{roc}</b>民國年　<b>{mm}</b>月　<b>{dd}</b>日　<b>{mmdd}</b>月日　
@@ -604,7 +605,7 @@ const DEFAULTS={
   cfg:{ ...PRESETS.qingyun, cfgv:3, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
-  numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1 },
+  numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1, mix:1 },
   records:[]
 };
 
@@ -670,8 +671,8 @@ function cnAmt(num){
 }
 
 function curTan(){ return tanFromItems(); }
-function seqOf(tan){ return (tan==='內') ? (S.numbering.in||1) : (S.numbering.out||1); }
-function bumpSeq(tan){ if(tan==='內') S.numbering.in=seqOf('內')+1; else S.numbering.out=seqOf('外')+1; }
+function seqOf(tan){ return tan==='內' ? (S.numbering.in||1) : (tan==='合' ? (S.numbering.mix||1) : (S.numbering.out||1)); }
+function bumpSeq(tan){ if(tan==='內') S.numbering.in=seqOf('內')+1; else if(tan==='合') S.numbering.mix=seqOf('合')+1; else S.numbering.out=seqOf('外')+1; }
 function numberWith(n, tan){
   const iso=$('f-date').value||new Date().toISOString().slice(0,10);
   const [y,m,d]=iso.split('-');
@@ -936,7 +937,7 @@ function render(){
   applyZoom();
   paintPage();
   updateOutSummary();
-  const ta=document.getElementById('tanAuto'); if(ta){ const isIn=tanFromItems()==='內'; ta.textContent=isIn?'內壇（含內壇功德主）':'外壇'; ta.style.color=isIn?'#1f5d2f':'#23538f'; }
+  const ta=document.getElementById('tanAuto'); if(ta){ const tt=tanFromItems(); ta.textContent = tt==='合' ? '內壇＋外壇（混合，編號用「合」）' : (tt==='內' ? '內壇' : '外壇'); ta.style.color = tt==='外'?'#23538f':'#1f5d2f'; }
 }
 
 function updateOutSummary(){
@@ -1089,8 +1090,16 @@ if($('btn-pick')) $('btn-pick').onclick=()=>{
 
 function tanFromItems(){
   const inner=FEE_LIST[0].items.map(x=>x[0]);
-  return itemsFromDOM().some(it=>inner.indexOf(it.b)>-1) ? '內' : '外';
+  if(!inner.length) return '外';
+  let hasIn=false, hasOut=false;
+  itemsFromDOM().forEach(it=>{
+    if(!it.b) return;
+    if(inner.indexOf(it.b)>-1) hasIn=true; else hasOut=true;
+  });
+  if(hasIn && hasOut) return '合';
+  return hasIn ? '內' : '外';
 }
+
 function priceOf(name){
   for(const g of FEE_LIST){ for(const [n,p] of g.items){ if(n===name) return p; } }
   return null;
@@ -1320,6 +1329,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='c-tpl'){ S.numbering.tpl=e.target.value; save(); syncCfgForm(); }
   if(e.target.id==='c-seqin'){ S.numbering.in=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
   if(e.target.id==='c-seqout'){ S.numbering.out=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
+  if(e.target.id==='c-seqmix'){ S.numbering.mix=Math.max(1,+e.target.value||1); save(); syncCfgForm(); }
   if(e.target.id==='c-mode'){ S.print.mode=e.target.value; save(); render(); }
   if(e.target.id==='c-ox'){ S.print.ox=+e.target.value||0; save(); render(); }
   if(e.target.id==='c-oy'){ S.print.oy=+e.target.value||0; save(); render(); }
@@ -1331,7 +1341,7 @@ function syncCfgForm(){
   for(const [id,k] of Object.entries(CFG_MAP)) if($(id)) $(id).value=S.cfg[k]==null?'':S.cfg[k];
   $('c-pw').value=S.cfg.pw||210; $('c-ph').value=S.cfg.ph||148;
   $('c-tpl').value=S.numbering.tpl;
-  $('c-seqin').value=seqOf('內'); $('c-seqout').value=seqOf('外');
+  $('c-seqin').value=seqOf('內'); $('c-seqout').value=seqOf('外'); $('c-seqmix').value=seqOf('合');
   $('c-rows').value=S.print.rows;
   $('c-mode').value=S.print.mode;
   $('c-ox').value=S.print.ox; $('c-oy').value=S.print.oy; $('c-scale').value=S.print.scale;
@@ -1359,7 +1369,7 @@ if(location.search.indexOf('demo')>-1){
     ['陳美蓉','平安燈','1'],['周○安','消災祈福（拔度冤親債主，每人）','1'],
     ['郭○文','贊普—第一台','1']
   ].map(x=>({a:x[0],b:x[1],c:x[2]}));
-  fill({tan:'內', date:'2027-02-18', no:'116內0218001', name:'王大明',
+  fill({tan:'合', date:'2027-02-18', no:'116合0218001', name:'王大明',
     addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:504500,
     pay:'現金', caps:'', status:'valid', items:its});
   syncCfgForm();
