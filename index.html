@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收據產生器 v0.1</title>
+<style>
+/* ============ 介面 ============ */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Microsoft JhengHei","微軟正黑體",system-ui,sans-serif;
+  font-size:13px;color:#1f2937;background:#e9edf2;
+  display:grid;grid-template-columns:470px 1fr;height:100vh;overflow:hidden;
+}
+button{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid #c3ccd6;background:#fff;
+  border-radius:6px;padding:6px 12px;color:#1f2937}
+button:hover{background:#f3f6fa}
+button.primary{background:#2f6fbe;border-color:#2f6fbe;color:#fff;font-weight:600}
+button.primary:hover{background:#285fa3}
+button.danger{color:#b42318;border-color:#f0b4ae}
+button.small{padding:3px 8px;font-size:12px}
+input,select,textarea{font-family:inherit;font-size:13px;padding:6px 8px;border:1px solid #c3ccd6;
+  border-radius:6px;width:100%;background:#fff;color:#1f2937}
+input:focus,select:focus,textarea:focus{outline:2px solid #9fc0e8;outline-offset:-1px}
+label{display:block;font-size:12px;color:#5b6875;margin:0 0 3px}
+
+.ui{display:flex;flex-direction:column;height:100vh;border-right:1px solid #d3dae2;background:#f7f9fb}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid #dde3ea}
+.brand{font-weight:700;font-size:14px;letter-spacing:.5px}
+.brand .ver{font-weight:400;color:#8a97a5;font-size:11px;margin-left:4px}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs button{border:none;background:transparent;padding:6px 10px;border-radius:6px;color:#5b6875}
+.tabs button.on{background:#e6eef9;color:#2f6fbe;font-weight:700}
+main{flex:1;overflow-y:auto;padding:14px}
+.panel{display:none}
+.panel.on{display:block}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:13px;color:#2f6fbe;letter-spacing:.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.field{margin-bottom:10px}
+.hint{font-size:11.5px;color:#7a8794;line-height:1.6;margin-top:4px}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.itm{display:grid;grid-template-columns:1fr 1fr 62px 28px;gap:6px;margin-bottom:6px}
+.itm input{padding:5px 7px}
+.mini{font-size:12px;color:#7a8794}
+table.list{width:100%;border-collapse:collapse;font-size:12px}
+table.list th{text-align:left;color:#5b6875;font-weight:600;padding:6px 6px;border-bottom:1px solid #dde3ea;white-space:nowrap}
+table.list td{padding:6px 6px;border-bottom:1px solid #eef1f5;vertical-align:middle}
+table.list button.small{white-space:nowrap;min-width:34px}
+table.list tr.void td{color:#aab4bf;text-decoration:line-through}
+.sum{margin-top:8px;font-size:12px;color:#5b6875}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(14px);
+  background:#1f2937;color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;opacity:0;
+  transition:.22s;pointer-events:none;z-index:99}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 挑選項目視窗 */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;z-index:50;
+  align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:12px;width:min(620px,100%);max-height:82vh;display:flex;flex-direction:column;
+  box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.mhead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e3e9f0}
+.mhead b{font-size:14px}
+.mhead label{margin:0;display:flex;align-items:center;gap:5px;font-size:12px;color:#5b6875}
+.mhead input[type=checkbox]{width:auto}
+.mbody{overflow-y:auto;padding:10px 16px 16px}
+.mgroup{font-size:12px;color:#2f6fbe;font-weight:700;margin:10px 0 6px}
+.mitem{display:inline-block;margin:0 6px 6px 0;padding:6px 11px;border:1px solid #d5dee8;border-radius:16px;
+  font-size:12.5px;cursor:pointer;background:#fbfcfe}
+.mitem:hover{background:#e8f0fb;border-color:#9fc0e8}
+.mitem i{font-style:normal;color:#7a8794;font-size:11px;margin-left:4px}
+
+/* ============ 預覽 ============ */
+.preview{position:relative;overflow:auto;padding:18px;background:#e9edf2}
+.zoomer{transform-origin:top left}
+.zoombar{position:fixed;right:20px;bottom:18px;background:#fff;border:1px solid #d3dae2;border-radius:20px;
+  padding:6px 14px;display:flex;align-items:center;gap:8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.zoombar input[type=range]{width:110px;padding:0}
+
+/* ============ 收據本體（全 mm）============ */
+.sheet{
+  position:relative;width:210mm;height:148mm;background:#fff;
+  font-family:"標楷體","DFKai-SB","KaiTi","BiauKai",serif;color:#111;
+  overflow:hidden;
+  box-shadow:0 3px 14px rgba(0,0,0,.16);
+  margin:0 auto 16px;
+}
+.sheet .calib{position:absolute;inset:0;transform-origin:top left}
+.hdr{position:absolute;left:5mm;top:4mm;width:200mm;height:29mm;display:flex;align-items:flex-start}
+.hdr .logo{width:26mm;height:26mm;flex:0 0 26mm;display:flex;align-items:center;justify-content:center}
+.hdr .logo img{max-width:100%;max-height:100%;object-fit:contain}
+.hdr .ttl{flex:1;text-align:center;position:relative;padding-top:1mm}
+.hdr .temple{font-size:15pt;letter-spacing:1.2mm;line-height:1.25}
+.hdr .doc{font-size:27pt;letter-spacing:3.5mm;line-height:1.25;margin-top:1mm;font-weight:400}
+.hdr .seal{width:26mm;height:26mm;flex:0 0 26mm;position:relative}
+.hdr .seal img{max-width:100%;max-height:100%}
+.sealimg{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:24mm;height:24mm;
+  opacity:.85;pointer-events:none}
+.meta{position:absolute;left:5mm;top:35mm;width:200mm;font-size:11.5pt}
+.meta .date{position:absolute;left:0;top:0}
+.meta .no{position:absolute;left:74mm;top:0}
+.form{border-collapse:collapse;table-layout:fixed;position:absolute;border:0}
+.form td{border:.32mm solid #111;padding:.8mm 1.8mm;vertical-align:middle;line-height:1.35}
+.form td.lbl{text-align:center;font-size:11pt;letter-spacing:.6mm;color:#111;white-space:nowrap}
+.form td.val{font-size:12.5pt;overflow:hidden}
+.form td.val.wrap{white-space:normal;word-break:break-all;line-height:1.4}
+.lefttbl{left:5mm;top:41mm;width:131mm}
+.righttbl{top:41mm;left:140mm;width:65mm}
+.righttbl td{padding:.5mm 1.2mm;font-size:10pt;overflow:hidden;white-space:nowrap}
+.righttbl td.lblc{text-align:center;font-size:9.5pt}
+.taxnote{position:absolute;left:140mm;top:93mm;width:65mm;height:22mm;border:.45mm solid #1e5fa8;
+  color:#1e5fa8;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:11pt;line-height:1.45;letter-spacing:.4mm;transform:rotate(-1.2deg)}
+.foot{position:absolute;left:5mm;top:123mm;width:200mm;font-size:12pt;display:flex;justify-content:space-between;align-items:flex-end}
+.foot .mid{margin-left:auto;margin-right:14mm}
+.stamp-void{position:absolute;left:52mm;top:52mm;font-size:52pt;color:rgba(190,30,30,.5);
+  border:.8mm solid rgba(190,30,30,.5);padding:2mm 6mm;transform:rotate(-14deg);letter-spacing:6mm;display:none}
+.sheet.void .stamp-void{display:block}
+.memo p{margin:0 0 .6mm;font-size:9pt;line-height:1.45}
+.memo .l2{font-size:8.6pt}
+/* 套印模式：只印可變欄位 */
+.sheet.overlay .static{visibility:hidden}
+.sheet.overlay .form td{border-color:transparent}
+.sheet.overlay .taxnote{border-color:transparent;color:transparent}
+/* 校正頁 */
+.calibpage{position:relative;width:210mm;height:148mm;background:#fff;font-family:monospace;font-size:8pt;
+  box-shadow:0 3px 14px rgba(0,0,0,.16);margin:0 auto 16px;overflow:hidden}
+.calibpage .axis{position:absolute;background:#e11d48}
+.calibpage .tick{position:absolute;background:#94a3b8;font-size:6.5pt;color:#475569}
+
+/* ============ 手機 ============ */
+.tip{background:#e8f0fb;border:1px solid #cfe0f5;color:#23538f;border-radius:10px;
+  padding:8px 12px;font-size:12.5px;line-height:1.55;margin:0 0 10px}
+@media (max-width:900px){
+  html,body{height:auto}
+  body{display:flex;flex-direction:column;height:auto;overflow:visible}
+  .preview{order:-1;padding:10px 10px 6px}
+  .ui{height:auto;border-right:none;border-top:1px solid #d3dae2}
+  main{overflow:visible;padding:12px}
+  .zoombar{display:none}
+  .topbar{position:sticky;top:0;z-index:5}
+  .sheet,.calibpage{box-shadow:0 1px 6px rgba(0,0,0,.12)}
+}
+
+/* ============ 列印 ============ */
+@page{size:210mm 148mm;margin:0}
+@media print{
+  body{display:block;background:#fff;height:auto;overflow:visible}
+  .ui,.zoombar,.toast{display:none!important}
+  .no-print{display:none!important}
+  .preview{padding:0;overflow:visible;background:#fff}
+  .zoomer{transform:none!important}
+  .sheet,.calibpage{box-shadow:none;margin:0;page-break-after:always;break-after:page}
+  .sheet:last-child,.calibpage:last-child{page-break-after:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== 介面 ===================== -->
+<div class="ui">
+  <div class="topbar">
+    <div class="brand">收據產生器 <span class="ver">v0.1</span></div>
+    <div class="tabs">
+      <button data-tab="issue" class="on">開立</button>
+      <button data-tab="list">紀錄</button>
+      <button data-tab="setup">設定</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- ---------- 開立 ---------- -->
+    <section id="tab-issue" class="panel on">
+      <div class="card">
+        <h3>收據內容</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>日期</label>
+            <input type="date" id="f-date">
+          </div>
+          <div class="field">
+            <label>收據編號（空白＝自動給號）</label>
+            <input type="text" id="f-no" placeholder="自動">
+          </div>
+        </div>
+        <div class="field">
+          <label>捐獻大德／功德主</label>
+          <input type="text" id="f-name" data-live placeholder="例：王小明">
+        </div>
+        <div class="field">
+          <label>住址</label>
+          <input type="text" id="f-addr" data-live placeholder="例：台中市清水區中山路1號">
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>電話</label>
+            <input type="text" id="f-tel" data-live placeholder="09xx-xxx-xxx">
+          </div>
+          <div class="field">
+            <label>金額（元）</label>
+            <input type="number" id="f-amount" data-live min="0" step="1" placeholder="3000">
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>收款方式</label>
+            <select id="f-pay" data-live>
+              <option>現金</option><option>匯款</option><option>支票</option><option>信用卡</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>聯別（右下角）</label>
+            <input type="text" id="f-cong" data-live placeholder="第一聯：存根聯">
+          </div>
+        </div>
+        <div class="field">
+          <label>單筆備註（可留空）</label>
+          <input type="text" id="f-note" data-live placeholder="例：內壇吉祥功德主">
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>右側明細（燈種／牌位／功德項目）</h3>
+        <div id="items"></div>
+        <div class="row-btns">
+          <button id="btn-additem" class="small">＋ 加一列</button>
+          <button id="btn-quick" class="small">從法會項目挑選…</button>
+        </div>
+        <div class="hint">留空的列會印成空白格，看起來就像原本的表格。</div>
+      </div>
+
+      <div class="row-btns" style="margin-bottom:12px">
+        <button id="btn-save" class="primary" style="flex:1">存檔並給號</button>
+        <button id="btn-print">列印這張</button>
+        <button id="btn-clear">清空</button>
+      </div>
+
+      <div class="card">
+        <h3>批次（一次開很多張）</h3>
+        <div class="hint" style="margin-bottom:6px">
+          從 Excel 複製四欄貼進來：<b>姓名　住址　電話　金額</b>（Tab 分隔）。編號會自動連續。
+        </div>
+        <textarea id="f-batch" rows="5" placeholder="王小明	台中市清水區中山路1號	0912345678	3000"></textarea>
+        <div class="row-btns">
+          <button id="btn-batch" class="small">產生並存檔</button>
+          <button id="btn-batchprint" class="small">只產生預覽</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 紀錄 ---------- -->
+    <section id="tab-list" class="panel">
+      <div class="card">
+        <h3>已開立的收據</h3>
+        <div id="listwrap"></div>
+        <div class="sum" id="listsum"></div>
+        <div class="row-btns" style="margin-top:12px">
+          <button id="btn-csv" class="small">匯出 CSV（Excel 可開）</button>
+          <button id="btn-json" class="small">匯出備份 JSON</button>
+          <button id="btn-import" class="small">匯入備份</button>
+          <input type="file" id="file-import" accept=".json" style="display:none">
+        </div>
+        <div class="hint">
+          ⚠ 資料存在「這台電腦的這個瀏覽器」裡。請每天收工前按一次「匯出備份 JSON」，
+          存到 D 槽或隨身碟。換電腦、清瀏覽器資料都會不見。
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 設定 ---------- -->
+    <section id="tab-setup" class="panel">
+      <div class="card">
+        <h3>快速套用範本</h3>
+        <div class="row-btns">
+          <button class="small" data-preset="qingyun">清雲巖</button>
+          <button class="small" data-preset="haotian">浩天宮</button>
+        </div>
+        <div class="hint">套用後請自行核對地址、電話、登記字號是否正確。</div>
+      </div>
+
+      <div class="card">
+        <h3>抬頭</h3>
+        <div class="grid2">
+          <div class="field"><label>單位名稱</label><input type="text" id="c-temple" data-live></div>
+          <div class="field"><label>單位副名</label><input type="text" id="c-sub" data-live placeholder="管理委員會"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>單據名稱</label><input type="text" id="c-doc" data-live placeholder="感謝狀"></div>
+          <div class="field"><label>單位 LOGO（可留空）</label><input type="file" id="c-logo" accept="image/*"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>紅色關防／印章圖（可留空）</label><input type="file" id="c-seal" accept="image/*"></div>
+          <div class="field"><label>下方印章文字</label><input type="text" id="c-cong2" data-live></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>表頭與附註</h3>
+        <div class="field"><label>附註文字（可多行）</label><textarea id="c-memo" data-live rows="3"></textarea></div>
+        <div class="grid2">
+          <div class="field"><label>寺廟登記字號</label><input type="text" id="c-reg" data-live placeholder="中市寺登字第0120號"></div>
+          <div class="field"><label>統一編號</label><input type="text" id="c-tax" data-live placeholder="76644967"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>地址</label><input type="text" id="c-addr" data-live></div>
+          <div class="field"><label>電話</label><input type="text" id="c-tel" data-live></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>主任委員／董事長</label><input type="text" id="c-chair" data-live></div>
+          <div class="field"><label>經辦人</label><input type="text" id="c-clerk" data-live></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>欄位標籤①</label><input type="text" id="c-l1" data-live></div>
+          <div class="field"><label>右表第一欄標題</label><input type="text" id="c-k1" data-live></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>欄位標籤②</label><input type="text" id="c-l2" data-live></div>
+          <div class="field"><label>右表第二欄標題</label><input type="text" id="c-k2" data-live></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>右表第三欄標題</label><input type="text" id="c-k3" data-live></div>
+          <div class="field"><label>藍框文字（可留空）</label><textarea id="c-taxnote" data-live rows="2"></textarea></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>編號規則</h3>
+        <div class="field">
+          <label>格式</label>
+          <input type="text" id="c-tpl" data-live>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>下一個流水號</label><input type="number" id="c-seq" data-live min="1"></div>
+          <div class="field"><label>明細列數</label><input type="number" id="c-rows" data-live min="2" max="9"></div>
+        </div>
+        <div class="hint">
+          可用變數：<b>{roc}</b> 民國年、<b>{yy}</b> 西元後兩碼、<b>{mm}</b> 月、
+          <b>{seq}</b> 流水號（依下方補零）。例：<code>{roc}{mm}{seq}</code> → 11502000001
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>列印與套印校正</h3>
+        <div class="field">
+          <label>列印模式</label>
+          <select id="c-mode" data-live>
+            <option value="full">整張列印（空白紙，含框線）</option>
+            <option value="overlay">套印（只印填寫的字，對位用）</option>
+          </select>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>往右偏移 mm</label><input type="number" id="c-ox" data-live step="0.5"></div>
+          <div class="field"><label>往下偏移 mm</label><input type="number" id="c-oy" data-live step="0.5"></div>
+          <div class="field"><label>縮放 %</label><input type="number" id="c-scale" data-live step="0.5"></div>
+        </div>
+        <div class="row-btns">
+          <button id="btn-calib" class="small">列印校正頁</button>
+          <button id="btn-reset" class="small">偏移歸零</button>
+        </div>
+        <div class="hint">
+          套印流程：① 用空白紙印一張校正頁 ② 疊在原表格上透光看 ③ 量出差幾 mm ④ 填進上面兩格
+          ⑤ 先用「套印」模式印一張在廢紙上，確認位置再正式印。
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== 預覽 ===================== -->
+<div class="preview">
+  <div class="tip no-print">① 填左邊的欄位　② 下面這張收據會即時跟著變　③ 按「列印這張」印出來。用手機看的話請往下滑填資料。</div>
+  <div class="zoomer" id="zoomer"><div id="printArea"></div></div>
+  <div class="zoombar">縮放 <input type="range" id="zoom" min="35" max="120" value="82"><span id="zoomv">82%</span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <div class="mhead">
+      <b>法會功德項目</b>
+      <label><input type="checkbox" id="m-addamt" checked> 點選時自動累加金額</label>
+      <button id="m-close" style="margin-left:auto">關閉</button>
+    </div>
+    <div class="mbody" id="mbody"></div>
+  </div>
+</div>
+
+<script>
+/* ================== 資料 ================== */
+const LS='qy-receipt-v1';
+
+const PRESETS={
+  qingyun:{
+    temple:'清雲巖', sub:'管理委員會', doc:'感謝狀',
+    reg:'', tax:'',
+    addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
+    chair:'', clerk:'',
+    memo:'荷蒙虔誠之心，功德長存，神光普照，福慧增長，僅此申謝。',
+    taxnote:'本單無法申報\n綜所稅扣除',
+    l1:'捐獻大德', k1:'姓名', k2:'項目', k3:'編號', congr:'第一聯：存根聯'
+  },
+  haotian:{
+    temple:'浩天宮', sub:'管理委員會', doc:'感謝狀',
+    reg:'中市寺登字第0120號', tax:'76644967',
+    addr:'台中市梧棲區中央路一段788號', tel:'04-26565949',
+    chair:'王經綻', clerk:'廖秋菊',
+    memo:'荷蒙虔誠之心，功德長存，神光普照，福慧增長，僅此申謝。',
+    taxnote:'本單無法申報\n綜所稅扣除',
+    l1:'捐獻大德', k1:'姓名', k2:'燈種', k3:'編號', congr:'第一聯：存根聯'
+  }
+};
+
+/* 115年清雲巖水陸大法會 功德項目（依報名表） */
+const FEE_LIST=[
+  {g:'內壇（以戶為單位）',items:[
+    ['水陸總功德主（內治）',0],['水陸副總功德主（內治）',0],
+    ['護法功德主',300000],['吉祥功德主',200000],['福慧功德主',100000],
+    ['如意功德主',50000],['隨喜功德主',10000]]},
+  {g:'外壇',items:[
+    ['超薦祖先亡者（牌位）',1000],['超渡地基主牌位',1000],['消災祈福（每人）',1000],
+    ['平安燈',500],['送聖吉祥燈',500],['法船（可多人隨喜）',100000],
+    ['送判馬官',50000],['鎮守護法將軍（共2尊）',80000]]},
+  {g:'打齋',items:[
+    ['護法大齋',50000],['福壽大齋',30000],['吉祥齋',20000],
+    ['歷演齋',5000],['如意齋',2000],['隨喜齋（金額隨喜）',0]]},
+  {g:'隨喜',items:[
+    ['供僧',0],['供花',0],['供果',0],['供香',0],['齋天',0],
+    ['供水',0],['供養三寶',0],['護持道場',0]]},
+  {g:'贊普',items:[['贊普（每桌）',3000]]},
+  {g:'點燈（編號另填）',items:[['太歲燈',0],['藥師燈',0],['光明燈',0],['文昌燈',0]]}
+];
+
+const DEFAULTS={
+  cfg:{ ...PRESETS.qingyun,
+    l2:'住　　址', l3:'電　　話', l4:'金　　額', l5:'NT$', l6:'附　　註',
+    logo:'', seal:'' },
+  print:{ mode:'full', ox:0, oy:0, scale:100, rows:6 },
+  numbering:{ tpl:'{roc}{mm}{seq6}', next:1 },
+  records:[]
+};
+
+let S=JSON.parse(JSON.stringify(DEFAULTS));
+
+function load(){
+  try{
+    const raw=localStorage.getItem(LS);
+    if(!raw) return;
+    const o=JSON.parse(raw);
+    S={...S,...o,cfg:{...DEFAULTS.cfg,...(o.cfg||{})},print:{...DEFAULTS.print,...(o.print||{})},
+       numbering:{...DEFAULTS.numbering,...(o.numbering||{})},records:o.records||[]};
+  }catch(e){ console.warn('讀取失敗',e); }
+}
+function save(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){ toast('儲存失敗：空間可能滿了，請先匯出備份'); } }
+
+/* ================== 小工具 ================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),2200); }
+
+function rocY(iso){ const y=parseInt((iso||'').slice(0,4),10); return isNaN(y)?'':(y-1911); }
+function rocDate(iso){
+  if(!iso) return '';
+  const [y,m,d]=iso.split('-');
+  return `${y-1911}年${m}月${d}日`;
+}
+function ntd(n){
+  const v=Number(n)||0;
+  return v.toLocaleString('en-US');
+}
+/* 國字大寫 */
+function cnAmt(num){
+  const n=Math.floor(Number(num)||0);
+  if(n<=0) return '零元整';
+  const D='零壹貳參肆伍陸柒捌玖', U4=['','拾','佰','仟'], UB=['','萬','億','兆'];
+  const g=[]; let t=n;
+  while(t>0){ g.push(t%10000); t=Math.floor(t/10000); }
+  let out='';
+  for(let i=g.length-1;i>=0;i--){
+    const v=g[i];
+    if(v===0){ if(out && !out.endsWith('零')) out+='零'; continue; }
+    if(out && !out.endsWith('零') && v<1000) out+='零';
+    let s='', z=false;
+    for(let k=3;k>=0;k--){
+      const d=Math.floor(v/Math.pow(10,k))%10;
+      if(d===0){ z=true; }
+      else{ if(z&&s) s+='零'; z=false; s+=D[d]+U4[k]; }
+    }
+    out+=s+UB[i];
+  }
+  return out.replace(/零+$/,'')+'元整';
+}
+function pad(n,w){ return String(n).padStart(w,'0'); }
+function nextNo(){
+  const d=new Date();
+  const iso=$('f-date').value||d.toISOString().slice(0,10);
+  const roc=rocY(iso), mm=(iso.split('-')[1]||'01');
+  const tpl=S.numbering.tpl||'{roc}{mm}{seq6}';
+  return tpl
+    .replace('{roc}',roc)
+    .replace('{yy}',String(parseInt(iso.slice(0,4),10)).slice(2))
+    .replace('{mm}',mm)
+    .replace('{seq6}',pad(S.numbering.next,6))
+    .replace('{seq4}',pad(S.numbering.next,4))
+    .replace('{seq}',String(S.numbering.next));
+}
+
+/* ================== 表單 → 資料 ================== */
+function itemsFromDOM(){
+  return [...document.querySelectorAll('#items .itm')].map(r=>({
+    a:r.querySelector('.ia').value.trim(),
+    b:r.querySelector('.ib').value.trim(),
+    c:r.querySelector('.ic').value.trim()
+  })).filter(x=>x.a||x.b||x.c);
+}
+function addItemRow(v={a:'',b:'',c:''}){
+  const d=document.createElement('div');
+  d.className='itm';
+  d.innerHTML=`<input class="ia" data-live placeholder="姓名" value="${esc(v.a)}">
+    <input class="ib" data-live placeholder="項目" value="${esc(v.b)}">
+    <input class="ic" data-live placeholder="編號" value="${esc(v.c)}">
+    <button class="small danger" data-del>✕</button>`;
+  d.querySelector('[data-del]').onclick=()=>{ d.remove(); render(); };
+  $('items').appendChild(d);
+}
+function setItems(list){
+  $('items').innerHTML='';
+  const rows=Math.max(list.length,0);
+  list.forEach(v=>addItemRow(v));
+  for(let i=rows;i<S.print.rows;i++) addItemRow();
+}
+
+function collect(){
+  return {
+    date:$('f-date').value,
+    no:$('f-no').value.trim(),
+    name:$('f-name').value.trim(),
+    addr:$('f-addr').value.trim(),
+    tel:$('f-tel').value.trim(),
+    amount:$('f-amount').value,
+    pay:$('f-pay').value,
+    cong:$('f-cong').value.trim(),
+    note:$('f-note').value.trim(),
+    items:itemsFromDOM(),
+    status:'valid'
+  };
+}
+function fill(r){
+  $('f-date').value=r.date||new Date().toISOString().slice(0,10);
+  $('f-no').value=r.no||'';
+  $('f-name').value=r.name||'';
+  $('f-addr').value=r.addr||'';
+  $('f-tel').value=r.tel||'';
+  $('f-amount').value=r.amount||'';
+  $('f-pay').value=r.pay||'現金';
+  $('f-cong').value=r.cong||S.cfg.congr||'';
+  $('f-note').value=r.note||'';
+  setItems(r.items||[]);
+  render();
+}
+
+/* ================== 收據版面 ================== */
+function sheetHTML(r,idx){
+  const c=S.cfg, p=S.print;
+  const amt=Number(r.amount)||0;
+  const rows=Math.max(p.rows,2);
+  const its=[...(r.items||[])];
+  while(its.length<rows) its.push({a:'',b:'',c:''});
+  its.length=rows;
+
+  const rowH=Math.max(5,Math.min(9,45/rows));
+  const itemRows=its.map(x=>`<tr style="height:${rowH.toFixed(2)}mm">
+      <td class="val" data-fit data-max="10.5" style="white-space:nowrap">${esc(x.a)}</td>
+      <td class="val" data-fit data-max="10.5" style="white-space:nowrap">${esc(x.b)}</td>
+      <td class="val" data-fit data-max="10" style="white-space:nowrap">${esc(x.c)}</td>
+    </tr>`).join('');
+
+  const memoLines=[
+    esc(c.memo||'')
+  ];
+  const l2=[c.reg?`寺廟登記證：${esc(c.reg)}　統一編號：${esc(c.tax||'')}`:'',
+            c.reg?'':'',
+            c.addr?`地址：${esc(c.addr)}`:'',
+            c.tel?`電話：${esc(c.tel)}`:''].filter(Boolean).join('<br>');
+
+  const amtLine = amt>0
+    ? `合計 ${ntd(amt)}元整（${esc(r.pay||'')}）`
+    : '';
+
+  return `<div class="sheet ${p.mode==='overlay'?'overlay':''} ${r.status==='void'?'void':''}" data-i="${idx}">
+  <div class="calib" style="transform:translate(${p.ox}mm,${p.oy}mm) scale(${p.scale/100})">
+    <div class="hdr">
+      <div class="logo">${c.logo?`<img src="${c.logo}" alt="">`:''}</div>
+      <div class="ttl">
+        <div class="temple static">${esc(c.temple)}${esc(c.sub||'')}</div>
+        <div class="doc static">${esc(c.doc)}</div>
+        ${c.seal?`<img class="sealimg" src="${c.seal}" alt="">`:''}
+      </div>
+      <div class="seal"></div>
+    </div>
+
+    <div class="meta">
+      <div class="date">${esc(rocDate(r.date))}</div>
+      <div class="no static">收據編號：</div>
+      <div class="no" style="left:97mm">${esc(r.no)}</div>
+    </div>
+
+    <table class="form lefttbl">
+      <colgroup><col style="width:23mm"><col></colgroup>
+      <tr style="height:10.5mm">
+        <td class="lbl static">${esc(c.l1)}</td>
+        <td class="val" data-fit data-max="16" style="white-space:nowrap">${esc(r.name)}</td>
+      </tr>
+      <tr style="height:10.5mm">
+        <td class="lbl static">${esc(c.l2)}</td>
+        <td class="val wrap" data-fit data-max="14">${esc(r.addr)}</td>
+      </tr>
+      <tr style="height:10.5mm">
+        <td class="lbl static">${esc(c.l3)}</td>
+        <td class="val" data-fit data-max="14" style="white-space:nowrap">${esc(r.tel)}</td>
+      </tr>
+      <tr style="height:10.5mm">
+        <td class="lbl static">${esc(c.l4)}</td>
+        <td class="val" data-fit data-max="14" style="white-space:nowrap">${esc(amtLine)}</td>
+      </tr>
+      <tr style="height:8.5mm">
+        <td class="lbl static">${esc(c.l5)}</td>
+        <td class="val static" style="font-size:9.5pt">第 1 頁／共 1 頁</td>
+      </tr>
+      <tr style="height:26mm">
+        <td class="lbl static">${esc(c.l6)}</td>
+        <td class="val memo">
+          <p class="static" style="font-size:9pt">${esc(c.memo||'')}</p>
+          ${r.note?`<p style="font-size:8.6pt">備註：${esc(r.note)}</p>`:''}
+          <p class="l2 static">${l2}</p>
+        </td>
+      </tr>
+    </table>
+
+    <table class="form righttbl">
+      <colgroup><col style="width:21mm"><col style="width:20mm"><col></colgroup>
+      <tr style="height:6mm">
+        <td class="lblc static">${esc(c.k1)}</td>
+        <td class="lblc static">${esc(c.k2)}</td>
+        <td class="lblc static">${esc(c.k3)}</td>
+      </tr>
+      ${itemRows}
+    </table>
+
+    <div class="taxnote">${esc(c.taxnote||'').replace(/\n/g,'<br>')}</div>
+
+    <div class="foot static">
+      <div>主任委員　${esc(c.chair||'　　　　')}</div>
+      <div class="mid">經辦人：${esc(c.clerk||'　　　　')}</div>
+      <div>${esc(r.cong||c.congr||'')}</div>
+    </div>
+
+    <div class="stamp-void">作　廢</div>
+  </div>
+</div>`;
+}
+
+function render(){
+  const r=collect();
+  $('printArea').innerHTML=sheetHTML(r,0);
+  autofit($('printArea'));
+  applyZoom();
+}
+
+function autofit(scope){
+  scope.querySelectorAll('[data-fit]').forEach(el=>{
+    const max=parseFloat(el.dataset.max||'13');
+    let fs=max; el.style.fontSize=fs+'pt';
+    let g=0;
+    while((el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)&&fs>6&&g<60){
+      fs-=0.4; el.style.fontSize=fs+'pt'; g++;
+    }
+  });
+}
+
+function applyZoom(){
+  const pane=document.querySelector('.preview');
+  const mobile=window.innerWidth<900;
+  let z;
+  if(mobile){
+    const avail=Math.max(240,(pane?pane.clientWidth:window.innerWidth)-20);
+    z=Math.max(.3,Math.min(1,avail/793.7));
+    $('zoom').value=Math.round(z*100);
+  }else{
+    z=parseInt($('zoom').value,10)/100;
+  }
+  $('zoomer').style.transform=`scale(${z})`;
+  $('zoomv').textContent=Math.round(z*100)+'%';
+  $('zoomer').style.width=(210*z)+'mm';
+  $('zoomer').style.height=(148*z)+'mm';
+}
+window.addEventListener('resize',applyZoom);
+window.addEventListener('orientationchange',()=>setTimeout(applyZoom,120));
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(()=>applyZoom());
+  ro.observe(document.querySelector('.preview'));
+}
+
+/* ================== 校正頁 ================== */
+function calibHTML(){
+  let ticks='';
+  for(let x=0;x<=210;x+=10){
+    ticks+=`<div class="tick" style="left:${x}mm;top:0;width:.2mm;height:5mm"></div>`;
+    if(x%20===0&&x>0) ticks+=`<div class="tick" style="left:${x}mm;top:5mm;background:transparent;color:#334155">${x}</div>`;
+  }
+  for(let y=0;y<=148;y+=10){
+    ticks+=`<div class="tick" style="top:${y}mm;left:0;height:.2mm;width:5mm"></div>`;
+    if(y%20===0&&y>0) ticks+=`<div class="tick" style="top:${y}mm;left:5mm;background:transparent;color:#334155">${y}</div>`;
+  }
+  return `<div class="calibpage">
+    <div class="axis" style="left:105mm;top:0;width:.3mm;height:148mm"></div>
+    <div class="axis" style="top:74mm;left:0;height:.3mm;width:210mm"></div>
+    ${ticks}
+    <div style="position:absolute;left:8mm;bottom:8mm;font-family:sans-serif;font-size:9pt;color:#334155">
+      校正頁 210×148mm（A5 橫）　十字線＝頁面正中央(105,74)　刻度每 10mm
+    </div>
+  </div>`;
+}
+
+/* ================== 紀錄 ================== */
+function renderList(){
+  const rs=S.records;
+  if(!rs.length){
+    $('listwrap').innerHTML='<div class="mini">還沒有資料。</div>';
+    $('listsum').textContent='';
+    return;
+  }
+  const rows=rs.map((r,i)=>`<tr class="${r.status==='void'?'void':''}">
+    <td>${esc(r.no)}</td>
+    <td>${esc(rocDate(r.date))}</td>
+    <td>${esc(r.name)}</td>
+    <td style="text-align:right">${ntd(r.amount)}</td>
+    <td>${esc((r.items||[]).map(x=>x.b).filter(Boolean).join('、'))}</td>
+    <td>
+      <button class="small" data-load="${i}">載入</button>
+      <button class="small" data-void="${i}">${r.status==='void'?'取消作廢':'作廢'}</button>
+      <button class="small danger" data-del="${i}">刪</button>
+    </td></tr>`).join('');
+  $('listwrap').innerHTML=`<table class="list">
+    <thead><tr><th>編號</th><th>日期</th><th>姓名</th><th style="text-align:right">金額</th><th>項目</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  const valid=rs.filter(r=>r.status!=='void');
+  $('listsum').textContent=`共 ${rs.length} 筆（有效 ${valid.length} 筆），合計 ${ntd(valid.reduce((a,b)=>a+(Number(b.amount)||0),0))} 元`;
+  $('listwrap').querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{ fill(S.records[+b.dataset.load]); switchTab('issue'); });
+  $('listwrap').querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{
+    const r=S.records[+b.dataset.void];
+    r.status=r.status==='void'?'valid':'void'; save(); renderList();
+  });
+  $('listwrap').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    if(!confirm('刪掉這一筆？刪了救不回來。')) return;
+    S.records.splice(+b.dataset.del,1); save(); renderList();
+  });
+}
+
+/* ================== 動作 ================== */
+function doSave(){
+  const r=collect();
+  if(!r.name){ toast('請先填姓名'); return null; }
+  if(!r.no){ r.no=nextNo(); S.numbering.next++; }
+  r.created=new Date().toISOString();
+  S.records.push(r);
+  save(); renderList(); syncCfgForm();
+  $('f-no').value=r.no;
+  toast(`已存檔：${r.no}`);
+  return r;
+}
+
+function switchTab(name){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='tab-'+name));
+}
+
+/* ================== 事件 ================== */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+document.addEventListener('input',e=>{
+  if(e.target.matches('[data-live]')) render();
+});
+
+$('zoom').oninput=applyZoom;
+$('btn-additem').onclick=()=>{ addItemRow(); render(); };
+
+/* 挑選功德項目 */
+function openPick(){
+  const body=$('mbody');
+  if(!body.dataset.built){
+    body.innerHTML=FEE_LIST.map(g=>`<div class="mgroup">${esc(g.g)}</div>`+
+      g.items.map(([n,p])=>`<span class="mitem" data-n="${esc(n)}" data-p="${p}">${esc(n)}${
+        p?`<i>$${ntd(p)}</i>`:''}</span>`).join('')
+    ).join('');
+    body.querySelectorAll('.mitem').forEach(el=>{
+      el.onclick=()=>pickItem(el.dataset.n,Number(el.dataset.p)||0);
+    });
+    body.dataset.built='1';
+  }
+  $('modal').classList.add('on');
+}
+function pickItem(name,price){
+  const rows=[...document.querySelectorAll('#items .itm')];
+  let target=rows.find(r=>{
+    const v=[r.querySelector('.ia'),r.querySelector('.ib'),r.querySelector('.ic')].map(i=>i.value.trim());
+    return !v[0]&&!v[1]&&!v[2];
+  });
+  if(!target){ addItemRow(); target=[...document.querySelectorAll('#items .itm')].pop(); }
+  target.querySelector('.ib').value=name;
+  if($('m-addamt').checked && price>0){
+    const cur=Number($('f-amount').value)||0;
+    $('f-amount').value=cur+price;
+  }
+  render();
+  toast(price>0?`已加入：${name}（$${ntd(price)}）`:`已加入：${name}`);
+}
+$('btn-quick').onclick=openPick;
+$('m-close').onclick=()=>$('modal').classList.remove('on');
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') $('modal').classList.remove('on'); });
+$('btn-clear').onclick=()=>{ fill({date:new Date().toISOString().slice(0,10),pay:'現金',cong:S.cfg.congr}); $('f-no').value=''; render(); };
+$('btn-print').onclick=()=>{ render(); setTimeout(()=>window.print(),120); };
+$('btn-save').onclick=()=>{ const r=doSave(); if(r){ render(); } };
+$('btn-calib').onclick=()=>{ $('printArea').innerHTML=calibHTML(); setTimeout(()=>window.print(),120); };
+
+$('btn-reset').onclick=()=>{
+  S.print.ox=0; S.print.oy=0; S.print.scale=100; save();
+  $('c-ox').value=0; $('c-oy').value=0; $('c-scale').value=100; render(); toast('已歸零');
+};
+
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
+  const p=PRESETS[b.dataset.preset];
+  if(!p) return;
+  if(!confirm('套用會覆蓋目前的抬頭設定，確定？')) return;
+  Object.assign(S.cfg,p); save(); syncCfgForm(); render(); toast('已套用：'+p.temple);
+});
+
+/* 批次 */
+function parseBatch(txt){
+  return txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const c=l.split(/\t|,|;/).map(s=>s.trim());
+    return {name:c[0]||'',addr:c[1]||'',tel:c[2]||'',amount:c[3]||''};
+  }).filter(x=>x.name);
+}
+$('btn-batch').onclick=()=>{
+  const list=parseBatch($('f-batch').value);
+  if(!list.length){ toast('沒有讀到資料'); return; }
+  const today=$('f-date').value||new Date().toISOString().slice(0,10);
+  let out='';
+  list.forEach((x,i)=>{
+    const r={date:today,no:'',name:x.name,addr:x.addr,tel:x.tel,amount:x.amount,
+      pay:$('f-pay').value,cong:S.cfg.congr||'',note:'',items:[],status:'valid'};
+    r.no=nextNo(); S.numbering.next++;
+    r.created=new Date().toISOString();
+    S.records.push(r);
+    out+=sheetHTML(r,i);
+  });
+  save(); syncCfgForm(); renderList();
+  $('printArea').innerHTML=out; autofit($('printArea')); applyZoom();
+  toast(`已產生 ${list.length} 張`);
+};
+$('btn-batchprint').onclick=()=>{
+  const list=parseBatch($('f-batch').value);
+  if(!list.length){ toast('沒有讀到資料'); return; }
+  let n=S.numbering.next, out='';
+  list.forEach((x,i)=>{
+    const r={date:$('f-date').value,no:nextNoWith(n),name:x.name,addr:x.addr,tel:x.tel,
+      amount:x.amount,pay:$('f-pay').value,cong:S.cfg.congr||'',note:'',items:[],status:'valid'};
+    n++; out+=sheetHTML(r,i);
+  });
+  $('printArea').innerHTML=out; autofit($('printArea')); applyZoom();
+  toast('預覽 '+list.length+' 張（未存檔）');
+};
+function nextNoWith(n){
+  const iso=$('f-date').value||new Date().toISOString().slice(0,10);
+  const roc=rocY(iso), mm=iso.split('-')[1]||'01';
+  return (S.numbering.tpl||'{roc}{mm}{seq6}')
+    .replace('{roc}',roc).replace('{yy}',iso.slice(2,4)).replace('{mm}',mm)
+    .replace('{seq6}',pad(n,6)).replace('{seq4}',pad(n,4)).replace('{seq}',String(n));
+}
+
+/* 匯出／匯入 */
+$('btn-csv').onclick=()=>{
+  const head=['收據編號','日期','捐獻大德','住址','電話','金額','收款方式','明細','備註','狀態'];
+  const rows=S.records.map(r=>[
+    r.no,rocDate(r.date),r.name,r.addr,r.tel,r.amount,r.pay,
+    (r.items||[]).map(x=>[x.a,x.b,x.c].filter(Boolean).join('/')).join(' | '),
+    r.note,r.status==='void'?'作廢':'有效'
+  ]);
+  const csv='\ufeff'+[head,...rows].map(a=>a.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  download(`收據紀錄-${new Date().toISOString().slice(0,10)}.csv`,csv,'text/csv');
+};
+$('btn-json').onclick=()=>{
+  download(`收據備份-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S,null,2),'application/json');
+};
+$('btn-import').onclick=()=>$('file-import').click();
+$('file-import').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const o=JSON.parse(fr.result);
+      if(!o.records) throw 0;
+      if(!confirm(`匯入 ${o.records.length} 筆（現有 ${S.records.length} 筆）。要用匯入的取代現有紀錄嗎？\n\n按「確定」＝取代　按「取消」＝合併（保留現有）`)){
+        S.records=S.records.concat(o.records);
+      }else{
+        S={...S,...o,cfg:{...DEFAULTS.cfg,...(o.cfg||{})},print:{...DEFAULTS.print,...(o.print||{})},
+           numbering:{...DEFAULTS.numbering,...(o.numbering||{})},records:o.records};
+      }
+      save(); syncCfgForm(); renderList(); toast('已匯入');
+    }catch(err){ toast('檔案格式不對'); }
+  };
+  fr.readAsText(f);
+};
+function download(name,text,type){
+  const b=new Blob([text],{type:type+';charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(b); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+/* 圖片上傳（縮到 400px 內再存） */
+function bindImage(inputId,key){
+  $(inputId).onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const max=400, sc=Math.min(1,max/Math.max(img.width,img.height));
+        const cv=document.createElement('canvas');
+        cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+        cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+        S.cfg[key]=cv.toDataURL('image/png');
+        save(); render(); toast('圖片已套用');
+      };
+      img.src=fr.result;
+    };
+    fr.readAsDataURL(f);
+  };
+}
+
+/* 設定 ↔ 表單 */
+const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c-tax':'tax',
+  'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-memo':'memo',
+  'c-taxnote':'taxnote','c-l1':'l1','c-l2':'l2','c-k1':'k1','c-k2':'k2','c-k3':'k3','c-cong2':'congr' };
+
+document.addEventListener('input',e=>{
+  const k=CFG_MAP[e.target.id];
+  if(k){ S.cfg[k]=e.target.value; save(); render(); }
+  if(e.target.id==='c-tpl'){ S.numbering.tpl=e.target.value; save(); }
+  if(e.target.id==='c-seq'){ S.numbering.next=Math.max(1,+e.target.value||1); save(); }
+  if(e.target.id==='c-rows'){ S.print.rows=Math.max(2,Math.min(9,+e.target.value||6)); save(); render(); }
+  if(e.target.id==='c-mode'){ S.print.mode=e.target.value; save(); render(); }
+  if(e.target.id==='c-ox'){ S.print.ox=+e.target.value||0; save(); render(); }
+  if(e.target.id==='c-oy'){ S.print.oy=+e.target.value||0; save(); render(); }
+  if(e.target.id==='c-scale'){ S.print.scale=+e.target.value||100; save(); render(); }
+});
+
+function syncCfgForm(){
+  for(const [id,k] of Object.entries(CFG_MAP)) if($(id)) $(id).value=S.cfg[k]||'';
+  $('c-tpl').value=S.numbering.tpl; $('c-seq').value=S.numbering.next;
+  $('c-rows').value=S.print.rows; $('c-mode').value=S.print.mode;
+  $('c-ox').value=S.print.ox; $('c-oy').value=S.print.oy; $('c-scale').value=S.print.scale;
+}
+
+/* ================== 啟動 ================== */
+load();
+syncCfgForm();
+bindImage('c-logo','logo');
+bindImage('c-seal','seal');
+$('f-date').value=new Date().toISOString().slice(0,10);
+fill({date:$('f-date').value,cong:S.cfg.congr,pay:'現金'});
+$('f-no').value='';
+
+/* ?demo=1 → 自動填一筆樣張（只看版面用，不會寫進紀錄） */
+if(location.search.indexOf('demo')>-1){
+  if(location.search.indexOf('t=haotian')>-1) Object.assign(S.cfg,PRESETS.haotian);
+  if(location.search.indexOf('overlay')>-1) S.print.mode='overlay';
+  S.numbering.next=2;
+  fill({date:'2026-02-18', no:'11502000001', name:'王小明',
+    addr:'台中市清水區中山路1號', tel:'0912-345-678', amount:3000,
+    pay:'現金', cong:'第一聯：存根聯', note:'', status:'valid',
+    items:[{a:'王小明',b:'太歲燈',c:'091234'},
+           {a:'陳大文',b:'光明燈',c:'120015'},
+           {a:'林小美',b:'文昌燈',c:'050123'}]});
+}
+renderList();
+setTimeout(applyZoom,30);
+window.addEventListener('beforeprint',()=>{ autofit($('printArea')); });
+</script>
+</body>
+</html>
