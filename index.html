@@ -571,6 +571,10 @@ const FEE_LIST=[
     ['外壇—贊普第一台',3000],['外壇—贊普第二台',3000],['外壇—贊普第三台',3000],
     ['外壇—贊普第四台',3000],['外壇—贊普圓滿（第五台）',3000]]}
 ];
+/* 舊資料相容：舊版項目名稱帶「（內治）」字樣，讀取時自動去掉 */
+function fixItemName(n){
+  return String(n||'').replace(/（內治）|\(內治\)/g,'').trim();
+}
 const PRESETS={
   qingyun:{
     temple:'清雲巖', sub:'護法會', doc:'感謝狀',
@@ -628,6 +632,7 @@ function load(){
     S.cfg.cfgv=3;
   }
   if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
+  (S.records||[]).forEach(r=>{ (r.items||[]).forEach(it=>{ if(it.b) it.b=fixItemName(it.b); }); });
 }
 function save(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){ toast('儲存失敗：空間可能滿了，請先匯出備份'); } }
 
@@ -696,7 +701,7 @@ function nextNo(tan){ tan = tan || curTan(); return numberWith(seqOf(tan), tan);
 function itemsFromDOM(){
   return [...document.querySelectorAll('#items .itm')].map(r=>({
     a:r.querySelector('.ia').value.trim(),
-    b:r.querySelector('.ib').value.trim(),
+    b:fixItemName(r.querySelector('.ib').value),
     c:r.querySelector('.ic').value.trim()
   }));
 }
@@ -711,6 +716,7 @@ function feeOptionsHTML(cur){
   return h;
 }
 function addItemRow(v={a:'',b:'',c:''}){
+  v={a:v.a||'', b:fixItemName(v.b), c:v.c||''};
   const d=document.createElement('div');
   d.className='itm';
   d.innerHTML=`<input class="ia" data-live placeholder="姓名" value="${esc(v.a)}">
