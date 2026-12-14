@@ -231,11 +231,8 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           </div>
         </div>
         <div class="field">
-          <label>壇別（決定編號與可選項目）</label>
-          <select id="f-tan" data-live>
-            <option value="內">內壇</option>
-            <option value="外" selected>外壇</option>
-          </select>
+          <label>壇別（自動判定：明細有內壇功德主→內壇，否→外壇）</label>
+          <div id="tanAuto" class="outsum" style="margin:0;padding:7px 10px">外壇</div>
         </div>
         <div class="field">
           <label>捐款大德</label>
@@ -672,7 +669,7 @@ function cnAmt(num){
   return out.replace(/零+$/,'');
 }
 
-function curTan(){ const el=$('f-tan'); return (el&&el.value)||'外'; }
+function curTan(){ return tanFromItems(); }
 function seqOf(tan){ return (tan==='內') ? (S.numbering.in||1) : (S.numbering.out||1); }
 function bumpSeq(tan){ if(tan==='內') S.numbering.in=seqOf('內')+1; else S.numbering.out=seqOf('外')+1; }
 function numberWith(n, tan){
@@ -746,7 +743,7 @@ function collect(){
   };
 }
 function fill(r){
-  $('f-tan').value=r.tan||'外';
+
   $('f-date').value=r.date||new Date().toISOString().slice(0,10);
   $('f-no').value=r.no||'';
   $('f-name').value=r.name||'';
@@ -939,6 +936,7 @@ function render(){
   applyZoom();
   paintPage();
   updateOutSummary();
+  const ta=document.getElementById('tanAuto'); if(ta){ const isIn=tanFromItems()==='內'; ta.textContent=isIn?'內壇（含內壇功德主）':'外壇'; ta.style.color=isIn?'#1f5d2f':'#23538f'; }
 }
 
 function updateOutSummary(){
@@ -1046,7 +1044,7 @@ function renderList(){
 function doSave(){
   const r=collect();
   if(!r.name){ toast('請先填姓名'); return null; }
-  r.tan=tanFromItems(); $('f-tan').value=r.tan;
+  r.tan=tanFromItems();
   if(!r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
   S.records.push(r);
@@ -1063,8 +1061,7 @@ function switchTab(name){
 /* ================== 事件 ================== */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 document.addEventListener('input',e=>{ if(e.target.matches('[data-live]')) render(); });
-const tanSel=document.getElementById('f-tan');
-if(tanSel) tanSel.addEventListener('change',()=>{ buildPick(); buildDatalist(); setItems([]); document.getElementById('f-no').value=''; render(); });
+
 
 $('zoom').oninput=applyZoom;
 function buildPick(){
