@@ -586,7 +586,7 @@ const PRESETS={
     reg:'中市寺補字第0130號', tax:'78949085',
     addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
     chair:'釋印慧', chairlab:'住持', clerk:'', clerklab:'經辦人',
-    memo:'感謝辭：承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹致誠摯謝忱，\n並祈願福慧增長、闔家平安、吉祥如意。',
+    memo:'承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，祈求福慧增長、闔家平安、吉祥如意。',
     taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
@@ -597,7 +597,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, cfgv:4, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
+  cfg:{ ...PRESETS.qingyun, cfgv:5, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1, mix:1 },
@@ -628,6 +628,12 @@ function load(){
       S.cfg.memo='感謝辭：承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹致誠摯謝忱，\n並祈願福慧增長、闔家平安、吉祥如意。';
     S.cfg.cfgv=4;
   }
+  if(S.cfg.cfgv < 5){
+    /* 感謝辭依廟方最新文字更新 */
+    if(S.cfg.memo && S.cfg.memo.indexOf('承蒙護法大德')>-1)
+      S.cfg.memo='承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，祈求福慧增長、闔家平安、吉祥如意。';
+    S.cfg.cfgv=5;
+  }
   if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
   (S.records||[]).forEach(r=>{ (r.items||[]).forEach(it=>{ if(it.b) it.b=fixItemName(it.b); }); });
 }
@@ -653,14 +659,23 @@ function syncNoMode(){
   inp.readOnly=!cus.checked;
   inp.title=cus.checked?'自訂編號：直接輸入，不會自動改':'自動給號：存檔時依日期、壇別、流水號產生';
   if(!cus.checked) inp.value=nextNo(curTan());
+  else fixNoTan();
 }
 $('f-custom').addEventListener('change',()=>render());
 /* 改日期時，編號內的民國年與月日跟著日期走（保留壇別與流水號） */
 function syncNoToDate(){
   const el=$('f-no'); const no=el.value.trim(); if(!no) return;
-  const m=no.match(/^(\d{2,4})([內外合])(\d{4})(\d+)$/); if(!m) return;
+  const m=no.match(/^(\d{2,4})([內外合]?)(\d{4})(\d+)$/); if(!m) return;
   if(!$('f-date').value) return;
-  const nn=numberWith(parseInt(m[4],10), m[2]);
+  const nn=numberWith(parseInt(m[4],10), m[2]||curTan());
+  if(nn && nn!==no) el.value=nn;
+}
+/* 補上／修正編號裡的壇別字（依目前內外壇判定） */
+function fixNoTan(){
+  const el=$('f-no'); const no=el.value.trim(); if(!no) return;
+  const m=no.match(/^(\d{2,4})([內外合]?)(\d{4})(\d+)$/); if(!m) return;
+  if(!$('f-date').value) return;
+  const nn=numberWith(parseInt(m[4],10), curTan());
   if(nn && nn!==no) el.value=nn;
 }
 /* 編號年度與日期年度是否一致 */
@@ -1092,6 +1107,7 @@ function doSave(){
   const miss=missingNameRows();
   if(miss && !confirm('有 '+miss+' 列明細選了項目但沒填姓名，仍要存檔嗎？')) return null;
   r.tan=tanFromItems();
+  if($('f-custom').checked && r.no){ fixNoTan(); r.no=$('f-no').value.trim(); }
   if(!$('f-custom').checked || !r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
   S.records.push(r);
