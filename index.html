@@ -653,8 +653,14 @@ function checkNoYear(){
   const m=no.match(/^(\d{2,4})/);
   if(m && yy && parseInt(m[1],10)!==parseInt(yy,10)){
     el.style.display='block';
-    el.textContent='⚠ 收據編號的年度（'+m[1]+'年）和日期年度（'+yy+'年）不一致，請確認日期或編號。';
-  }else{ el.style.display='none'; el.textContent=''; }
+    let sug='';
+    const mm=no.match(/^(\d{2,4})([內外合])(\d{4})(\d+)$/);
+    if(mm && $('f-date').value) sug=numberWith(parseInt(mm[4],10), mm[2]);
+    el.innerHTML='⚠ 收據編號的年度（'+m[1]+'年）和日期年度（'+yy+'年）不一致，請確認日期或編號。'
+      + (sug?' <button class="small" id="noFix">依日期改為 '+esc(sug)+'</button>':'');
+    const b=$('noFix');
+    if(b) b.onclick=()=>{ $('f-no').value=sug; render(); };
+  }else{ el.style.display='none'; el.innerHTML=''; }
 }
 function ntd(n){ const v=Number(n)||0; return v.toLocaleString('en-US'); }
 function pad(n,w){ return String(n).padStart(w,'0'); }
