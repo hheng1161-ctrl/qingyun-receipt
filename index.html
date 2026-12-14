@@ -637,6 +637,14 @@ function rocDate(iso){
   const [y,m,d]=iso.split('-');
   return `${y-1911}年${m}月${d}日`;
 }
+/* 改日期時，編號內的民國年與月日跟著日期走（保留壇別與流水號） */
+function syncNoToDate(){
+  const el=$('f-no'); const no=el.value.trim(); if(!no) return;
+  const m=no.match(/^(\d{2,4})([內外合])(\d{4})(\d+)$/); if(!m) return;
+  if(!$('f-date').value) return;
+  const nn=numberWith(parseInt(m[4],10), m[2]);
+  if(nn && nn!==no) el.value=nn;
+}
 /* 編號年度與日期年度是否一致 */
 function checkNoYear(){
   const el=$('noWarn'); if(!el) return;
@@ -1071,6 +1079,7 @@ function switchTab(name){
 /* ================== 事件 ================== */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 document.addEventListener('input',e=>{
+  if(e.target.id==='f-date') syncNoToDate();
   if(e.target.matches('[data-live]')) render();
   if(e.target.classList && e.target.classList.contains('ia')){ const r=e.target.closest('.itm'); if(r) markNameNeed(r); }
 });
