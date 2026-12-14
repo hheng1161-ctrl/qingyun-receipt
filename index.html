@@ -1125,6 +1125,7 @@ $('f-no').value='';
 if(location.search.indexOf('demo')>-1){
   if(location.search.indexOf('t=haotian')>-1){ Object.assign(S.cfg,PRESETS.haotian); S.print.rows=6; }
   if(location.search.indexOf('overlay')>-1) S.print.mode='overlay';
+  if(location.search.indexOf('paper=a5')>-1){ S.cfg.paper='a5'; S.cfg.cutline=''; }
   S.numbering.next=2;
   const its=[
     ['王大明','水陸總壇法會',''],['陳美蓉','水陸總壇法會',''],
