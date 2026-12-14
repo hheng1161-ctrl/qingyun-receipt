@@ -718,7 +718,7 @@ function addItemRow(v={a:'',b:'',c:''}){
     <input class="ic" data-live placeholder="數量" value="${esc(v.c)}">
     <button class="small danger" data-del>✕</button>`;
   const ib=d.querySelector('.ib'); if(v.b) ib.value=v.b;
-  d.querySelector('[data-del]').onclick=()=>{ d.remove(); render(); };
+  d.querySelector('[data-del]').onclick=()=>{ d.remove(); render(); setTimeout(autoCalc,0); };
   $('items').appendChild(d);
 }
 function setItems(list){
@@ -1116,9 +1116,16 @@ function calcFromItems(){
   });
   return {total, ok:unknown.length===0 && !free, free, unknown};
 }
+function lockAmount(locked){
+  const el=$('f-amount');
+  if(!el) return;
+  if(locked){ el.setAttribute('readonly','readonly'); el.title='由功德項目與數量自動計算'; }
+  else { el.removeAttribute('readonly'); el.title='含隨喜項目，請自行輸入'; }
+}
 function autoCalc(){
   const c=calcFromItems();
-  if(!c.ok) return;                 // 有隨喜或自訂項目 → 金額交給人工填
+  if(!c.ok){ lockAmount(false); return; }
+  lockAmount(true);
   if($('f-amount').value!==String(c.total)){ $('f-amount').value=c.total; render(); }
 }
 $('btn-recalc').onclick=()=>{
@@ -1128,6 +1135,11 @@ $('btn-recalc').onclick=()=>{
   toast('已重算：'+ntd(c.total)+(c.free?'（含隨喜項目，請自行加總）':'')+(c.unknown.length?'（未計：'+c.unknown.join('、')+'）':''));
 };
 document.getElementById('items').addEventListener('change',e=>{
+  const row=e.target.closest('.itm');
+  if(row && e.target.classList.contains('ib')){
+    const q=row.querySelector('.ic');
+    if(e.target.value && !q.value){ q.value='1'; }
+  }
   if(e.target.classList.contains('ic')){
     let q=parseInt(e.target.value)||1;
     if(q<1) q=1;
@@ -1394,6 +1406,7 @@ if(location.search.indexOf('demo')>-1){
   syncCfgForm();
 }
 renderList();
+autoCalc();
 setTimeout(applyZoom,30);
 if(location.search.indexOf('blank')>-1) setTimeout(()=>$('btn-blank').click(),60);
 window.addEventListener('beforeprint',()=>{ autofit($('printArea')); });
