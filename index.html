@@ -288,6 +288,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
           <label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="pick-amt" checked> 順便累加金額</label>
           <button id="btn-pick" class="small primary">加入下面清單</button>
           <button id="btn-additem" class="small">＋ 空白列</button>
+          <button id="btn-recalc" class="small">依數量重算金額</button>
         </div>
         <div class="hint">一列＝一位姓名＋一個項目。同一個人要多項，把姓名填在「這一位的姓名」再連續加入即可；不同人不同項目就改那個姓名。<br>留空的列會印成空白。列數可在「設定」調整。</div>
       </div>
@@ -362,6 +363,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <div id="listwrap"></div>
         <div class="sum" id="listsum"></div>
         <div class="row-btns" style="margin-top:12px">
+          <button id="btn-agg" class="small">依姓名＋電話彙總</button>
           <button id="btn-csv" class="small">匯出 CSV（Excel 可開）</button>
           <button id="btn-json" class="small">匯出備份 JSON</button>
           <button id="btn-import" class="small">匯入備份</button>
@@ -563,29 +565,25 @@ const LOGO_QY='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEtBAMAAABAD0D
 
 /* 115/116 年清雲巖水陸大法會 功德項目（依報名表） */
 const FEE_LIST=[
-  {g:'內壇（以戶為單位）',items:[
-    ['水陸總功德主（內治）',0],['水陸副總功德主（內治）',0],
+  {g:'內壇｜功德主（以戶為單位，含三項牌位）',items:[
+    ['水陸總功德主（內治）',1000000],['水陸副總功德主（內治）',500000],
     ['護法功德主',300000],['吉祥功德主',200000],['福慧功德主',100000],
-    ['如意功德主',50000],['隨喜功德主',10000],
-    ['內壇—消災祈福（拔度冤親債主）',0],['內壇—超薦祖先亡者',0],['內壇—超渡地基主牌位',0]]},
-  {g:'外壇（牌位／燈／隨喜）',items:[
-    ['外壇—超薦祖先亡者（牌位）',1000],['外壇—超渡地基主牌位',1000],
-    ['外壇—消災祈福（拔度冤親債主，每人）',1000],
+    ['如意功德主',50000],['隨喜功德主',10000]]},
+  {g:'外壇｜牌位',items:[
+    ['超薦祖先亡者（牌位）',1000],['超渡地基主牌位',1000],
+    ['消災祈福（拔度冤親債主，每人）',1000]]},
+  {g:'外壇｜燈與法器',items:[
     ['平安燈',500],['送聖吉祥燈',500],
-    ['法船（可多人隨喜）',100000],['送判馬官',50000],['鎮守護法將軍（共2尊，可多人隨喜）',80000]]},
-  {g:'打齋',items:[
+    ['法船（每隻）',100000],['送判馬官',50000],['鎮守護法將軍（每尊）',80000]]},
+  {g:'外壇｜打齋',items:[
     ['護法大齋',50000],['福壽大齋',30000],['吉祥齋',20000],
-    ['歷演齋',5000],['如意齋',2000],['隨喜齋（金額隨喜）',0]]},
-  {g:'隨喜項目',items:[
+    ['羅漢齋',5000],['如意齋',2000],['隨喜齋',0]]},
+  {g:'外壇｜隨喜',items:[
     ['隨喜—供僧',0],['隨喜—供花',0],['隨喜—供果',0],['隨喜—供香',0],
     ['隨喜—齋天',0],['隨喜—供水',0],['隨喜—供養三寶',0],['隨喜—護持道場',0]]},
-  {g:'贊普（每桌 3,000）',items:[
+  {g:'外壇｜贊普（每桌 3,000）',items:[
     ['贊普—第一台',3000],['贊普—第二台',3000],['贊普—第三台',3000],
-    ['贊普—第四台',3000],['贊普—圓滿',3000],['贊普—隨喜',0]]},
-  {g:'點燈',items:[
-    ['太歲燈',0],['藥師燈',0],['光明燈',0],['文昌燈',0]]},
-  {g:'其他（現行收據用語）',items:[
-    ['水陸總壇法會',0],['水陸副總壇法會',0],['建寺護持',0],['法會護持',0],['供僧',0]]}
+    ['贊普—第四台',3000],['贊普—圓滿（第五台）',3000]]}
 ];
 const PRESETS={
   qingyun:{
@@ -598,7 +596,7 @@ const PRESETS={
     taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
-    k1:'姓名', k2:'項目', k3:'編號', grid:'', showcode:'',
+    k1:'姓名', k2:'項目', k3:'數量', grid:'', showcode:'1',
     pw:210, ph:148, rows:12,
     congs:'第一聯：存根聯,第二聯：收據聯,第三聯：會計聯'
   },
@@ -714,7 +712,7 @@ function addItemRow(v={a:'',b:'',c:''}){
   d.className='itm';
   d.innerHTML=`<input class="ia" data-live placeholder="姓名" value="${esc(v.a)}">
     <input class="ib" data-live list="feelist" placeholder="項目（可選可打）" value="${esc(v.b)}">
-    <input class="ic" data-live placeholder="編號" value="${esc(v.c)}">
+    <input class="ic" data-live placeholder="數量" value="${esc(v.c)}">
     <button class="small danger" data-del>✕</button>`;
   d.querySelector('[data-del]').onclick=()=>{ d.remove(); render(); };
   $('items').appendChild(d);
@@ -1042,6 +1040,7 @@ function renderList(){
 function doSave(){
   const r=collect();
   if(!r.name){ toast('請先填姓名'); return null; }
+  r.tan=tanFromItems(); $('f-tan').value=r.tan;
   if(!r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
   S.records.push(r);
@@ -1083,6 +1082,41 @@ $('btn-pick').onclick=()=>{
   const price=Number(sel.selectedOptions[0].dataset.p||0);
   pickItem(sel.value, price, $('pick-amt').checked);
   sel.value='';
+};
+
+function tanFromItems(){
+  const inner=FEE_LIST[0].items.map(x=>x[0]);
+  return itemsFromDOM().some(it=>inner.indexOf(it.b)>-1) ? '內' : '外';
+}
+function priceOf(name){
+  for(const g of FEE_LIST){ for(const [n,p] of g.items){ if(n===name) return p; } }
+  return null;
+}
+$('btn-recalc').onclick=()=>{
+  let total=0, unknown=[];
+  itemsFromDOM().forEach(it=>{
+    if(!it.b) return;
+    const pr=priceOf(it.b);
+    const q=Math.max(1,parseInt(it.c)||1);
+    if(pr==null){ unknown.push(it.b); return; }
+    total+=pr*q;
+  });
+  $('f-amount').value=total;
+  render();
+  toast('已重算：'+ntd(total)+(unknown.length?'（未計：'+unknown.join('、')+'）':''));
+};
+$('btn-agg').onclick=()=>{
+  const map={};
+  S.records.filter(r=>r.status!=='void').forEach(r=>{
+    const k=(r.name||'')+'｜'+(r.tel||'');
+    if(!map[k]) map[k]={name:r.name,tel:r.tel,cnt:0,amt:0};
+    map[k].cnt++; map[k].amt+=(Number(r.amount)||0);
+  });
+  const rows=Object.values(map).sort((a,b)=>b.amt-a.amt);
+  $('listwrap').innerHTML='<table class="list"><thead><tr><th>姓名</th><th>電話</th><th>筆數</th><th style="text-align:right">合計</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.tel)+'</td><td>'+r.cnt+'</td><td style="text-align:right">'+ntd(r.amt)+'</td></tr>').join('')+
+    '</tbody></table>';
+  $('listsum').textContent='依姓名＋電話彙總，共 '+rows.length+' 位';
 };
 
 $('btn-additem').onclick=()=>{ addItemRow(); S.print.rows=Math.max(S.print.rows,document.querySelectorAll('#items .itm').length); render(); };
@@ -1323,7 +1357,7 @@ if(location.search.indexOf('demo')>-1){
     ['林○傑','文昌燈',''],['蔡○玲','平安燈',''],['周○安','消災祈福',''],
     ['許○蓉','護持道場',''],['吳○珍','供僧',''],['鄧○慈','建寺護持',''],
     ['郭○文','法會護持','']
-  ].map(x=>({a:x[0],b:x[1],c:x[2]}));
+  ].map(x=>({a:x[0],b:x[1],c:x[2]||'1'}));
   fill({tan:'外', date:'2027-02-18', no:'116外0218001', name:'王大明',
     addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:3000,
     pay:'現金', caps:'', status:'valid', items:its});
