@@ -43,6 +43,10 @@ main{flex:1;overflow-y:auto;padding:14px}
 .field{margin-bottom:10px}
 .hint{font-size:11.5px;color:#7a8794;line-height:1.6;margin-top:4px}
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.outsum{margin:8px 0 4px;padding:9px 11px;background:#eef7ee;border:1px solid #cfe6cf;border-radius:8px;
+  font-size:12.5px;color:#1f5d2f;line-height:1.55}
+.outsum b{font-size:14px}
+.outsum.warn{background:#fff6e8;border-color:#f0d6a8;color:#8a5300}
 .itm{display:grid;grid-template-columns:1fr 1fr 62px 28px;gap:6px;margin-bottom:6px}
 .itm input{padding:5px 7px}
 .mini{font-size:12px;color:#7a8794}
@@ -270,6 +274,46 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <div class="hint">留空的列會印成空白，看起來就像原本的表格。列數可在「設定」調整。</div>
       </div>
 
+      <div class="card">
+        <h3>輸出方式</h3>
+        <div class="grid2">
+          <div class="field"><label>列印模式</label>
+            <select id="c-mode" data-live>
+              <option value="full">整張列印（印一整份）</option>
+              <option value="overlay">套印（只印字，對三聯單）</option>
+            </select>
+          </div>
+          <div class="field"><label>方向／紙張</label>
+            <select id="c-paper" data-live>
+              <option value="a4p">A4 直（收據在上半）</option>
+              <option value="a4l">A4 橫（收據在左側）</option>
+              <option value="a5">A5 橫（一張一張）</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>聯數</label>
+            <select id="c-copies" data-live>
+              <option value="1">單聯（一張）</option>
+              <option value="3">三聯（存根／收據／會計）</option>
+            </select>
+          </div>
+          <div class="field"><label>每頁份數</label>
+            <select id="c-perpage" data-live>
+              <option value="2">一頁兩份（僅 A4 直）</option>
+              <option value="1">一頁一份</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>裁切線</label>
+          <select id="c-cutline" data-live><option value="1">顯示</option><option value="">不顯示</option></select>
+        </div>
+        <div id="outsum" class="outsum"></div>
+        <div class="row-btns">
+          <button id="btn-blank" class="small">輸出空白三聯單母版（A5）</button>
+        </div>
+      </div>
+
       <div class="row-btns" style="margin-bottom:6px">
         <button id="btn-save" class="primary" style="flex:1">存檔並給號</button>
         <button id="btn-print">列印這張</button>
@@ -376,34 +420,8 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
 
       <div class="card">
         <h3>版面</h3>
-        <div class="grid2">
-          <div class="field"><label>輸出紙張／方向</label>
-            <select id="c-paper" data-live>
-              <option value="a4p">A4 直 210×297（收據在上半）</option>
-              <option value="a4l">A4 橫 297×210（收據在左側）</option>
-              <option value="a5">A5 橫 210×148（一張一張印）</option>
-            </select>
-          </div>
-          <div class="field"><label>聯數</label>
-            <select id="c-copies" data-live>
-              <option value="1">單聯（一張）</option>
-              <option value="3">三聯（存根＋收據＋會計，各一頁）</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid2">
-          <div class="field"><label>每頁份數</label>
-            <select id="c-perpage" data-live>
-              <option value="2">一頁兩份（僅 A4 直有效，省一半紙）</option>
-              <option value="1">一頁一份</option>
-            </select>
-          </div>
-          <div class="field"><label>裁切線</label>
-            <select id="c-cutline" data-live><option value="1">顯示</option><option value="">不顯示</option></select>
-          </div>
-        </div>
-        <div class="hint" style="margin-bottom:10px">
-          三聯＋A4 直＋一頁兩份 → 三聯只要 <b>2 張 A4</b>；套印模式一律只印一張（靠複寫紙轉印）。
+        <div class="hint" style="margin:0 0 10px">
+          方向、聯數、列印模式已移到<b>「開立」</b>頁上方，那裡看得到「將印出幾頁」。
         </div>
         <div class="grid3">
           <div class="field"><label>紙寬 mm</label><input type="number" id="c-pw" data-live step="1"></div>
@@ -443,27 +461,13 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
       </div>
 
       <div class="card">
-        <h3>空白三聯單（交印刷廠用）</h3>
-        <div class="field"><label>三聯名稱（逗號分隔）</label><input type="text" id="c-congs" data-live></div>
-        <div class="row-btns">
-          <button id="btn-blank" class="small">產生空白單並列印</button>
-        </div>
-        <div class="hint">
-          會依上面的一聯一頁產生（預設 3 頁），所有可變欄位留空、框線與固定文字都在。
-          這份就是三聯單的「母版」——把它交給印刷廠印成無碳複寫三聯，
-          之後套印的格線位置與它完全一致，偏移量可以設 0。
-        </div>
+        <h3>三聯名稱</h3>
+        <div class="field"><label>三聯名稱（逗號分隔，會印在各聯右下角）</label><input type="text" id="c-congs" data-live></div>
+        <div class="hint">產生的空白母版一律是 A5 210×148，交印刷廠印成無碳複寫三聯。</div>
       </div>
 
       <div class="card">
         <h3>列印與套印校正</h3>
-        <div class="field">
-          <label>列印模式</label>
-          <select id="c-mode" data-live>
-            <option value="full">整張列印（空白紙，含框線與所有文字）</option>
-            <option value="overlay">套印（只印填寫的字，對準預印三聯單）</option>
-          </select>
-        </div>
         <div class="grid3">
           <div class="field"><label>往右偏移 mm</label><input type="number" id="c-ox" data-live step="0.5"></div>
           <div class="field"><label>往下偏移 mm</label><input type="number" id="c-oy" data-live step="0.5"></div>
@@ -862,6 +866,22 @@ function render(){
   autofit($('printArea'));
   applyZoom();
   paintPage();
+  updateOutSummary();
+}
+
+function updateOutSummary(){
+  const el=$('outsum'); if(!el) return;
+  const n=$('printArea').querySelectorAll('.pagebox').length||1;
+  const g=pageGeom();
+  if(S.print.mode==='overlay'){
+    el.className='outsum warn';
+    el.innerHTML='<b>套印模式</b>：只印 1 張（'+g.W+'×'+g.H+'mm），三聯靠無碳紙複寫。';
+    return;
+  }
+  const pn=(g.W===297)?'A4 橫':(g.H===297?'A4 直':'A5 橫');
+  const c3=(S.cfg.copies==='3');
+  el.className='outsum';
+  el.innerHTML='整張列印 ｜ '+pn+' ｜ '+(c3?'三聯':'單聯')+' ｜ 將印出 <b>'+n+' 頁</b>';
 }
 function paintPage(){
   const g=pageGeom();
@@ -1194,6 +1214,7 @@ if(location.search.indexOf('demo')>-1){
   fill({date:'2027-02-18', no:'1160218001', name:'王大明',
     addr:'台中市清水區○○里○○路○○號', tel:'0912-345-678', amount:3000,
     pay:'現金', caps:'', status:'valid', items:its});
+  syncCfgForm();
 }
 renderList();
 setTimeout(applyZoom,30);
