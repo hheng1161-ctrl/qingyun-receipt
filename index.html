@@ -442,7 +442,7 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         </div>
         <div class="grid2">
           <div class="field"><label>明細第三欄標題</label><input type="text" id="c-k3" data-live></div>
-          <div class="field"><label>落款左右內縮 mm</label><input type="number" id="c-footin" data-live step="1" min="0" max="40"></div>
+          <div class="field"><label>落款左右內縮 mm</label><input type="number" id="c-footin" data-live step="1" min="0" max="60"></div>
         </div>
         <div class="grid3">
           <div class="field"><label>頁次列標籤</label><input type="text" id="c-l6" data-live></div>
@@ -584,7 +584,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:12,
+  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
@@ -601,6 +601,7 @@ function load(){
     S={...S,...o,cfg:{...DEFAULTS.cfg,...(o.cfg||{})},print:{...DEFAULTS.print,...(o.print||{})},
        numbering:{...DEFAULTS.numbering,...(o.numbering||{})},records:o.records||[]};
   }catch(e){ console.warn('讀取失敗',e); }
+  if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
 }
 function save(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){ toast('儲存失敗：空間可能滿了，請先匯出備份'); } }
 
@@ -823,7 +824,7 @@ function sheetHTML(r,idx){
 
     <div class="foot static" style="left:${6+(+c.footin||12)}mm;width:${198-2*(+c.footin||12)}mm">
       <div>${esc(c.chairlab||'住持')}：${esc(c.chair||'　　　　')}</div>
-      <div>${esc(c.clerklab||'經辦人')}：${esc(c.clerk||'　　　')}</div>
+      <div>${esc(c.clerklab||'經辦人')}：${esc(c.clerk||'　')}</div>
     </div>
     ${r.cong?`<div class="cong static">${esc(r.cong)}</div>`:''}
 
