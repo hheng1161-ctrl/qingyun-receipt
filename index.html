@@ -777,7 +777,7 @@ function sheetHTML(r,idx){
   const amtMain = amt>0
     ? `${esc(c.amtpre||'')}${c.amtpre?' ':''}${ntd(amt)} ${esc(c.amtsuf||'元整')}`.replace(/\s+/g,' ').trim()
     : '';
-  const amtCaps = (r.caps && amt>0) ? `（${cnAmt(amt)}${c.amtpre?'':''}）` : '';
+  const amtCaps = (r.caps && amt>0) ? `（新臺幣${cnAmt(amt)}元整）` : '';
 
   const reg=(c.reg||'').trim(), tax=(c.tax||'').trim();
   const line1=[reg?`本單登錄收據編號：${esc(reg)}`:'', tax?`統一編號：${esc(tax)}`:''].filter(Boolean).join('　　');
