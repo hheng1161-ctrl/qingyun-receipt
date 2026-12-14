@@ -446,8 +446,16 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         </div>
         <div class="grid3">
           <div class="field"><label>頁次列標籤</label><input type="text" id="c-l6" data-live></div>
-          <div class="field"><label>第幾頁</label><input type="text" id="c-pageno" data-live></div>
-          <div class="field"><label>共幾頁</label><input type="text" id="c-pagetotal" data-live></div>
+          <div class="field"><label>頁次算法</label>
+            <select id="c-pagemode" data-live>
+              <option value="auto">自動（依實際張數：第1頁共3頁…）</option>
+              <option value="fixed">固定（照下面兩個數字）</option>
+              <option value="blank">留空（人工填）</option>
+            </select>
+          </div>
+          <div class="field"><label>固定值：第 / 共</label>
+            <div style="display:flex;gap:6px"><input type="text" id="c-pageno" data-live><input type="text" id="c-pagetotal" data-live></div>
+          </div>
         </div>
         <div class="grid2">
           <div class="field"><label>「備註」列標頭（可清空）</label><input type="text" id="c-notelab" data-live></div>
@@ -584,7 +592,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2,
+  cfg:{ ...PRESETS.qingyun, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto',
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{mmdd}{seq3}', next:1 },
@@ -794,7 +802,7 @@ function sheetHTML(r,idx){
       </tr>
       <tr style="height:7mm">
         <td class="lbl static">${esc(c.l6||'頁　次')}</td>
-        <td class="val static" style="font-size:10.5pt">第 ${esc(c.pageno||'1')} 頁　共 ${esc(c.pagetotal||'1')} 頁</td>
+        <td class="val" style="font-size:10.5pt">${pageCell(r)}</td>
       </tr>
     </table>
 
@@ -865,7 +873,18 @@ function congsList(){
 function copySheets(rec){
   if(S.print.mode==='overlay') return [sheetHTML(rec,0)];   // 套印靠複寫，只印一張
   const names=(S.cfg.copies==='3') ? congsList() : [null];
-  return names.map(cong=>sheetHTML({...rec,cong},0));
+  const n=names.length;
+  return names.map((cong,i)=>sheetHTML({...rec, cong, pageno:i+1, pagetotal:n}, 0));
+}
+function pageCell(r){
+  const c=S.cfg;
+  const mode=c.pagemode||'auto';
+  let a,b;
+  if(mode==='blank'){ a=''; b=''; }
+  else if(mode==='fixed'){ a=c.pageno||'1'; b=c.pagetotal||'1'; }
+  else if(r && r.pageno!=null){ a=r.pageno; b=r.pagetotal; }
+  else { a=c.pageno||'1'; b=c.pagetotal||'1'; }
+  return '第 '+esc(a)+' 頁　共 '+esc(b)+' 頁';
 }
 function paginate(list){
   const per=(S.cfg.paper==='a4p' && S.cfg.perpage==='2') ? 2 : 1;
@@ -1018,7 +1037,7 @@ $('btn-blank').onclick=()=>{
   const keepP=S.cfg.paper, keepPer=S.cfg.perpage, keepCut=S.cfg.cutline;
   S.cfg.paper='a5'; S.cfg.perpage='1'; S.cfg.cutline='';
   const blank={date:'',no:'',name:'',addr:'',tel:'',amount:'',pay:'',caps:'',
-               items:[],status:'valid'};
+               items:[],status:'valid', pageno:'', pagetotal:''};
   const sheets=congsList().map(cong=>sheetHTML({...blank,cong},0));
   $('printArea').innerHTML=paginate(sheets);
   $('pagestyle').textContent='@page{size:210mm 148mm;margin:0}';
@@ -1177,7 +1196,7 @@ const CFG_MAP={ 'c-temple':'temple','c-sub':'sub','c-doc':'doc','c-reg':'reg','c
   'c-addr':'addr','c-tel':'tel','c-chair':'chair','c-clerk':'clerk','c-chairlab':'chairlab',
   'c-clerklab':'clerklab','c-memo':'memo','c-taxnote':'taxnote','c-taxon':'taxon',
   'c-taxstyle':'taxstyle','c-amtpre':'amtpre','c-amtsuf':'amtsuf','c-k1':'k1','c-k2':'k2',
-  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin','c-l6':'l6','c-pageno':'pageno','c-pagetotal':'pagetotal','c-notelab':'notelab','c-addrlab':'addrlab' };
+  'c-k3':'k3','c-grid':'grid','c-showcode':'showcode','c-logow':'logow','c-congs':'congs','c-paper':'paper','c-cutline':'cutline','c-copies':'copies','c-perpage':'perpage','c-footin':'footin','c-l6':'l6','c-pageno':'pageno','c-pagetotal':'pagetotal','c-notelab':'notelab','c-addrlab':'addrlab','c-pagemode':'pagemode' };
 
 document.addEventListener('input',e=>{
   const k=CFG_MAP[e.target.id];
