@@ -49,6 +49,7 @@ main{flex:1;overflow-y:auto;padding:14px}
 .outsum.warn{background:#fff6e8;border-color:#f0d6a8;color:#8a5300}
 .itm{display:grid;grid-template-columns:1fr 1fr 62px 28px;gap:6px;margin-bottom:6px}
 .itm input{padding:5px 7px}
+.itm .ia.needname{border-color:#e0a800;background:#fffbe6}
 .mini{font-size:12px;color:#7a8794}
 table.list{width:100%;border-collapse:collapse;font-size:12px}
 table.list th{text-align:left;color:#5b6875;font-weight:600;padding:6px 6px;border-bottom:1px solid #dde3ea;white-space:nowrap}
@@ -223,13 +224,14 @@ table.list tr.void td{color:#aab4bf;text-decoration:line-through}
         <div class="grid2">
           <div class="field">
             <label>日期</label>
-            <input type="date" id="f-date">
+            <input type="date" id="f-date" data-live>
           </div>
           <div class="field">
             <label>收據編號（空白＝自動給號）</label>
-            <input type="text" id="f-no" placeholder="自動">
+            <input type="text" id="f-no" data-live placeholder="自動">
           </div>
         </div>
+        <div id="noWarn" class="hint" style="display:none;color:#b45309;font-weight:600"></div>
         <div class="field">
           <label>壇別（自動判定：只有內壇→內、只有外壇→外、兩者都有→合）</label>
           <div id="tanAuto" class="outsum" style="margin:0;padding:7px 10px">外壇</div>
@@ -635,6 +637,17 @@ function rocDate(iso){
   const [y,m,d]=iso.split('-');
   return `${y-1911}年${m}月${d}日`;
 }
+/* 編號年度與日期年度是否一致 */
+function checkNoYear(){
+  const el=$('noWarn'); if(!el) return;
+  const no=$('f-no').value.trim();
+  const yy=rocY($('f-date').value);
+  const m=no.match(/^(\d{2,4})/);
+  if(m && yy && parseInt(m[1],10)!==parseInt(yy,10)){
+    el.style.display='block';
+    el.textContent='⚠ 收據編號的年度（'+m[1]+'年）和日期年度（'+yy+'年）不一致，請確認日期或編號。';
+  }else{ el.style.display='none'; el.textContent=''; }
+}
 function ntd(n){ const v=Number(n)||0; return v.toLocaleString('en-US'); }
 function pad(n,w){ return String(n).padStart(w,'0'); }
 
@@ -718,6 +731,7 @@ function setItems(list){
   (list||[]).forEach(v=>addItemRow(v));
   const n=Math.max(0,S.print.rows-(list||[]).length);
   for(let i=0;i<n;i++) addItemRow();
+  document.querySelectorAll('#items .itm').forEach(r=>markNameNeed(r));
 }
 
 function collect(){
@@ -929,6 +943,7 @@ function render(){
   applyZoom();
   paintPage();
   updateOutSummary();
+  checkNoYear();
   const ta=document.getElementById('tanAuto'); if(ta){ const tt=tanFromItems(); ta.textContent = tt==='合' ? '內壇＋外壇（混合，編號用「合」）' : (tt==='內' ? '內壇' : '外壇'); ta.style.color = tt==='外'?'#23538f':'#1f5d2f'; }
 }
 
@@ -1037,6 +1052,8 @@ function renderList(){
 function doSave(){
   const r=collect();
   if(!r.name){ toast('請先填姓名'); return null; }
+  const miss=missingNameRows();
+  if(miss && !confirm('有 '+miss+' 列明細選了項目但沒填姓名，仍要存檔嗎？')) return null;
   r.tan=tanFromItems();
   if(!r.no){ r.no=nextNo(r.tan); bumpSeq(r.tan); }
   r.created=new Date().toISOString();
@@ -1053,7 +1070,10 @@ function switchTab(name){
 
 /* ================== 事件 ================== */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
-document.addEventListener('input',e=>{ if(e.target.matches('[data-live]')) render(); });
+document.addEventListener('input',e=>{
+  if(e.target.matches('[data-live]')) render();
+  if(e.target.classList && e.target.classList.contains('ia')){ const r=e.target.closest('.itm'); if(r) markNameNeed(r); }
+});
 
 
 $('zoom').oninput=applyZoom;
@@ -1126,12 +1146,31 @@ $('btn-recalc').onclick=()=>{
   render();
   toast('已重算：'+ntd(c.total)+(c.free?'（含隨喜項目，請自行加總）':'')+(c.unknown.length?'（未計：'+c.unknown.join('、')+'）':''));
 };
+/* 細目姓名空白提醒（已選項目但沒填姓名） */
+function markNameNeed(row){
+  const a=row.querySelector('.ia'), b=row.querySelector('.ib');
+  if(a) a.classList.toggle('needname', !!b.value && !a.value.trim());
+}
+function missingNameRows(){
+  return [...document.querySelectorAll('#items .itm')].filter(r=>{
+    const a=r.querySelector('.ia').value.trim();
+    const b=r.querySelector('.ib').value.trim();
+    return b && !a;
+  }).length;
+}
 document.getElementById('items').addEventListener('change',e=>{
   const row=e.target.closest('.itm');
   if(row && e.target.classList.contains('ib')){
     const q=row.querySelector('.ic');
     if(e.target.value && !q.value){ q.value='1'; }
+    /* 內壇（功德主）項目：細目姓名空白時自動帶入捐款大德 */
+    const a=row.querySelector('.ia');
+    if(e.target.value.indexOf('內壇—')===0 && !a.value.trim() && $('f-name').value.trim()){
+      a.value=$('f-name').value.trim();
+    }
+    markNameNeed(row);
   }
+  if(row && e.target.classList.contains('ia')) markNameNeed(row);
   if(e.target.classList.contains('ic')){
     let q=parseInt(e.target.value)||1;
     if(q<1) q=1;
@@ -1156,7 +1195,11 @@ $('btn-agg').onclick=()=>{
 
 $('btn-additem').onclick=()=>{ addItemRow(); S.print.rows=Math.max(S.print.rows,document.querySelectorAll('#items .itm').length); render(); };
 $('btn-clear').onclick=()=>{ fill({date:new Date().toISOString().slice(0,10),pay:'現金'}); $('f-no').value=''; render(); };
-$('btn-print').onclick=()=>{ render(); setTimeout(()=>window.print(),120); };
+$('btn-print').onclick=()=>{
+  const miss=missingNameRows();
+  if(miss && !confirm('有 '+miss+' 列明細選了項目但沒填姓名，仍要列印嗎？')) return;
+  render(); setTimeout(()=>window.print(),120);
+};
 $('btn-save').onclick=()=>{ const r=doSave(); if(r){ render(); } };
 $('btn-calib').onclick=()=>{ $('printArea').innerHTML=calibHTML(); setTimeout(()=>window.print(),120); };
 
