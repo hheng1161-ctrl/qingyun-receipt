@@ -650,13 +650,16 @@ function checkNoYear(){
   const el=$('noWarn'); if(!el) return;
   const no=$('f-no').value.trim();
   const yy=rocY($('f-date').value);
-  const m=no.match(/^(\d{2,4})/);
-  if(m && yy && parseInt(m[1],10)!==parseInt(yy,10)){
+  if(!no || !yy){ el.style.display='none'; el.innerHTML=''; return; }
+  const ystr=String(yy);
+  const head=no.slice(0,ystr.length);
+  const isDigit=/^\d+$/.test(head);
+  if(isDigit && parseInt(head,10)!==parseInt(ystr,10)){
     el.style.display='block';
     let sug='';
     const mm=no.match(/^(\d{2,4})([內外合])(\d{4})(\d+)$/);
     if(mm && $('f-date').value) sug=numberWith(parseInt(mm[4],10), mm[2]);
-    el.innerHTML='⚠ 收據編號的年度（'+m[1]+'年）和日期年度（'+yy+'年）不一致，請確認日期或編號。'
+    el.innerHTML='⚠ 收據編號的年度（'+head+'年）和日期年度（'+yy+'年）不一致，請確認日期或編號。'
       + (sug?' <button class="small" id="noFix">依日期改為 '+esc(sug)+'</button>':'');
     const b=$('noFix');
     if(b) b.onclick=()=>{ $('f-no').value=sug; render(); };
