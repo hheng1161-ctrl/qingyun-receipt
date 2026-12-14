@@ -586,7 +586,7 @@ const PRESETS={
     reg:'中市寺補字第0130號', tax:'78949085',
     addr:'台中市清水區吳厝里吳厝路321巷8號', tel:'(04)2620-0229',
     chair:'釋印慧', chairlab:'住持', clerk:'', clerklab:'經辦人',
-    memo:'承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，祈求福慧增長、闔家平安、吉祥如意。',
+    memo:'承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹致誠摯謝忱，並祈願福慧增長、闔家平安、吉祥如意。',
     taxnote:'本單無法申報\n綜所稅扣除', taxon:'1', taxstyle:'box',
     amtpre:'新臺幣', amtsuf:'元整',
     l1:'捐款大德', l2:'住　　址', l3:'電　　話', l4:'捐款金額', l5:'付款方式',
@@ -597,7 +597,7 @@ const PRESETS={
 };
 
 const DEFAULTS={
-  cfg:{ ...PRESETS.qingyun, cfgv:5, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
+  cfg:{ ...PRESETS.qingyun, cfgv:6, paper:'a4p', cutline:'1', copies:'1', perpage:'2', footin:28, footv:2, pagemode:'auto', logox:45,
         l6:'頁　次', pageno:'1', pagetotal:'1', notelab:'備註：', addrlab:'地址：' },
   print:{ mode:'full', ox:0, oy:0, scale:100, rows:12, underlay:'', undershow:'1' },
   numbering:{ tpl:'{roc}{tan}{mmdd}{seq3}', in:1, out:1, mix:1 },
@@ -633,6 +633,12 @@ function load(){
     if(S.cfg.memo && S.cfg.memo.indexOf('承蒙護法大德')>-1)
       S.cfg.memo='承蒙護法大德發心護持清雲巖，護持福田、護持道場、護持眾等諸願，祈求福慧增長、闔家平安、吉祥如意。';
     S.cfg.cfgv=5;
+  }
+  if(S.cfg.cfgv < 6){
+    /* 感謝辭最終版 */
+    if(S.cfg.memo && S.cfg.memo.indexOf('承蒙護法大德')>-1)
+      S.cfg.memo='承蒙護法大德發心護持清雲巖，廣植福田、護持道場。謹致誠摯謝忱，並祈願福慧增長、闔家平安、吉祥如意。';
+    S.cfg.cfgv=6;
   }
   if(S.cfg.footv!==2){ if(S.cfg.footin===12||S.cfg.footin==null) S.cfg.footin=28; S.cfg.footv=2; }
   (S.records||[]).forEach(r=>{ (r.items||[]).forEach(it=>{ if(it.b) it.b=fixItemName(it.b); }); });
